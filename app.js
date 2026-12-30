@@ -1842,6 +1842,16 @@
   // =========================================================
   // MODALS: SETTINGS, CATEGORY LIMITS, SAVINGS, RESTOCK
   // =========================================================
+  let editingFixedId = null;
+
+  function resetFixedEditor() {
+    editingFixedId = null;
+    $("fx-new-name").value = "";
+    $("fx-new-amount").value = "";
+    $("btn-add-fixed-item").textContent = "+ Thêm";
+    if ($("btn-cancel-edit-fixed")) $("btn-cancel-edit-fixed").classList.add("hidden");
+  }
+
   function renderDraftFixedItems() {
     const list = $("fixed-items-list");
     const total = getFixedTotal(draftFixedItems);
@@ -1853,8 +1863,9 @@
       list.innerHTML = draftFixedItems
         .map((fx) => {
           const cat = CATEGORIES[fx.category] || CATEGORIES.bills;
+          const isEditing = fx.id === editingFixedId;
           return `
-            <div class="fixed-item-row">
+            <div class="fixed-item-row${isEditing ? " is-editing" : ""}">
               <div class="fixed-item-left">
                 <span>${cat.icon}</span>
                 <div>
@@ -1864,6 +1875,7 @@
               </div>
               <div class="fixed-item-right">
                 <strong class="mono">${formatVND(fx.amount)}</strong>
+                <button type="button" class="edit-btn" data-edit-fx="${fx.id}" title="Điều chỉnh khoản cố định này">✏️</button>
                 <button type="button" class="delete-btn" data-del-fx="${fx.id}" title="Xóa khoản cố định này">✕</button>
               </div>
             </div>
@@ -1891,8 +1903,7 @@
     $("set-payday").value = s.payday;
     $("set-hourly").value = formatPlainNumber(s.hourlyWage);
     $("set-meal-price").value = formatPlainNumber(s.mealPrice);
-    $("fx-new-name").value = "";
-    $("fx-new-amount").value = "";
+    resetFixedEditor();
     if ($("set-lock-enabled")) $("set-lock-enabled").checked = Boolean(lockConfig.enabled);
     renderDraftFixedItems();
     $("settings-modal").classList.remove("hidden");
@@ -2027,7 +2038,7 @@
     attachMoneyFormatter($("qp-amount"));
     attachMoneyFormatter($("edit-exp-amount"));
 
-    // Fixed items add/delete inside Settings Modal
+    // Fixed items add/edit/delete inside Settings Modal
     $("btn-add-fixed-item").addEventListener("click", () => {
       const name = $("fx-new-name").value.trim();
       const amount = parseVND($("fx-new-amount").value);
@@ -2036,15 +2047,46 @@
         showToast("Vui lòng nhập tên khoản cố định và số tiền lớn hơn 0!");
         return;
       }
-      draftFixedItems.push({ id: `fx_${Date.now()}`, name, amount, category });
-      $("fx-new-name").value = "";
-      $("fx-new-amount").value = "";
+      if (editingFixedId) {
+        const idx = draftFixedItems.findIndex((item) => item.id === editingFixedId);
+        if (idx >= 0) {
+          draftFixedItems[idx] = { ...draftFixedItems[idx], name, amount, category };
+        }
+        resetFixedEditor();
+        showToast("✏️ Đã cập nhật khoản chi cố định!");
+      } else {
+        draftFixedItems.push({ id: `fx_${Date.now()}`, name, amount, category });
+        $("fx-new-name").value = "";
+        $("fx-new-amount").value = "";
+      }
       renderDraftFixedItems();
     });
 
+    if ($("btn-cancel-edit-fixed")) {
+      $("btn-cancel-edit-fixed").addEventListener("click", () => {
+        resetFixedEditor();
+        renderDraftFixedItems();
+      });
+    }
+
     $("fixed-items-list").addEventListener("click", (e) => {
+      const editBtn = e.target.closest("[data-edit-fx]");
+      if (editBtn) {
+        const fx = draftFixedItems.find((item) => item.id === editBtn.dataset.editFx);
+        if (!fx) return;
+        editingFixedId = fx.id;
+        $("fx-new-name").value = fx.name;
+        $("fx-new-amount").value = formatPlainNumber(fx.amount);
+        $("fx-new-category").value = CATEGORIES[fx.category] ? fx.category : "bills";
+        $("btn-add-fixed-item").textContent = "💾 Lưu";
+        if ($("btn-cancel-edit-fixed")) $("btn-cancel-edit-fixed").classList.remove("hidden");
+        renderDraftFixedItems();
+        $("fx-new-name").focus();
+        return;
+      }
       const del = e.target.closest("[data-del-fx]");
       if (!del) return;
+      if (editingFixedId === del.dataset.delFx) resetFixedEditor();
       draftFixedItems = draftFixedItems.filter((item) => item.id !== del.dataset.delFx);
       renderDraftFixedItems();
     });

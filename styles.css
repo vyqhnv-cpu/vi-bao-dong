@@ -1457,6 +1457,16 @@ html[data-alert-level="dead"] .submit-btn {
   font-size: 0.8rem;
 }
 
+.fixed-add-btns {
+  display: flex;
+  gap: 4px;
+}
+
+.fixed-item-row.is-editing {
+  background: rgba(59, 130, 246, 0.14);
+  border-color: rgba(96, 165, 250, 0.55);
+}
+
 .fixed-items-list {
   display: flex;
   flex-direction: column;
