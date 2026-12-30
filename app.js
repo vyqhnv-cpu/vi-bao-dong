@@ -742,7 +742,7 @@
     const needTotal = cycleExpenses.filter((e) => e.need === "need").reduce((a, b) => a + b.amount, 0);
     const wantTotal = cycleExpenses.filter((e) => e.need === "want").reduce((a, b) => a + b.amount, 0);
 
-    // Category spending map: actual expenses (including paid fixed items) + ONLY UNPAID fixed plans (zero double counting!)
+    // Category spending map: ONLY actual expenses (including fixed items marked Paid) — never double-counts unpaid plans!
     const categorySpent = {};
     const categoryFixedSpent = {};
     cycleExpenses.forEach((e) => {
@@ -751,7 +751,6 @@
     fixedPlanStatus.forEach(({ fx, isPaid, plannedAmount }) => {
       if (isPaid) return;
       const cat = fx.category || "bills";
-      categorySpent[cat] = (categorySpent[cat] || 0) + plannedAmount;
       categoryFixedSpent[cat] = (categoryFixedSpent[cat] || 0) + plannedAmount;
     });
 
@@ -1372,7 +1371,7 @@
 
         const fixedAmt = m.categoryFixedSpent?.[catKey] || 0;
         const fixedNoteHtml = fixedAmt > 0
-          ? `<span class="cat-fixed-note">(gồm ${formatShortVND(fixedAmt)} dự trù chưa đóng)</span>`
+          ? `<span class="cat-fixed-note">(plan chưa đóng: ${formatShortVND(fixedAmt)})</span>`
           : "";
 
         return `
