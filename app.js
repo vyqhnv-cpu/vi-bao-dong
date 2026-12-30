@@ -290,6 +290,7 @@
     transport:     { label: "Di chuyển / Xăng xe",    icon: "🛵", defaultNeed: "need" },
     shopping:      { label: "Mua sắm / Săn sale",     icon: "🛍️", defaultNeed: "want" },
     entertainment: { label: "Giải trí / Nhậu / Chơi", icon: "🎮", defaultNeed: "want" },
+    housing:       { label: "Tiền nhà / Phòng trọ",   icon: "🏠", defaultNeed: "need" },
     bills:         { label: "Hóa đơn / Điện nước",    icon: "⚡", defaultNeed: "need" },
     health:        { label: "Y tế / Sức khỏe",        icon: "💊", defaultNeed: "need" },
     faith:         { label: "Tín ngưỡng",             icon: "🙏", defaultNeed: "need" },
@@ -558,7 +559,7 @@
         syncedConsumableCost: 0,
       },
       fixedItems: [
-        { id: "fx_1", name: "Tiền nhà / Phòng trọ", amount: 3500000, category: "bills" },
+        { id: "fx_1", name: "Tiền nhà / Phòng trọ", amount: 3500000, category: "housing" },
         { id: "fx_2", name: "Điện, nước, Wifi", amount: 800000, category: "bills" },
       ],
       categoryLimits: {
@@ -1092,7 +1093,10 @@
     } else if (/nhậu|bia|rượu|phim|rạp|game|karaoke|bida|đi chơi|du lịch|nướng|lẩu/.test(lower)) {
       category = "entertainment";
       need = "want";
-    } else if (/điện|nước|wifi|internet|mạng|tiền nhà|phòng trọ|4g|điện thoại/.test(lower)) {
+    } else if (/tiền nhà|phòng trọ|thuê nhà|tiền trọ|chung cư|phí quản lý/.test(lower)) {
+      category = "housing";
+      need = "need";
+    } else if (/điện|nước|wifi|internet|mạng|4g|điện thoại/.test(lower)) {
       category = "bills";
       need = "need";
     } else if (/thuốc|khám|bệnh viện|nha khoa|vitamin|bác sĩ/.test(lower)) {
