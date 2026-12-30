@@ -2552,8 +2552,8 @@
     });
 
     // Demo & Export / Import
-    $("btn-demo-warning").addEventListener("click", () => loadDemoPreset("warning"));
-    $("btn-demo-critical").addEventListener("click", () => loadDemoPreset("critical"));
+    if ($("btn-demo-warning")) $("btn-demo-warning").addEventListener("click", () => loadDemoPreset("warning"));
+    if ($("btn-demo-critical")) $("btn-demo-critical").addEventListener("click", () => loadDemoPreset("critical"));
 
     $("btn-export-json").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
