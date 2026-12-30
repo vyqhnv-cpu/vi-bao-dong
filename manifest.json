@@ -1,0 +1,18 @@
+{
+  "name": "VÍ BÁO ĐỘNG — Sinh Tồn Tài Chính",
+  "short_name": "Ví Báo Động",
+  "description": "Quản lý chi tiêu, cảnh báo tài chính 5 cấp độ và theo dõi chu kỳ đồ tiêu dùng.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0f17",
+  "theme_color": "#0b0f17",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

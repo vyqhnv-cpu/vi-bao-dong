@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="vi" data-alert-level="safe">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ví Báo Động" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <title>VÍ BÁO ĐỘNG — Quản Lý Chi Tiêu & Sinh Tồn Tài Chính</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- MÀN HÌNH KHÓA BẢO MẬT (PIN 4 SỐ) -->
+  <div id="lock-screen" class="lock-screen" role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-card">
+      <div class="lock-icon">
+        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </div>
+      <h2 id="lock-title" class="lock-title">VÍ BÁO ĐỘNG</h2>
+      <p id="lock-subtitle" class="lock-subtitle">Nhập mã PIN 4 số để mở khóa</p>
+
+      <div id="pin-dots" class="pin-dots" aria-label="Ô nhập mã PIN">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+      <div id="lock-error" class="lock-error"></div>
+
+      <div class="pin-keypad" id="pin-keypad">
+        <button type="button" class="pin-key" data-digit="1">1</button>
+        <button type="button" class="pin-key" data-digit="2">2</button>
+        <button type="button" class="pin-key" data-digit="3">3</button>
+        <button type="button" class="pin-key" data-digit="4">4</button>
+        <button type="button" class="pin-key" data-digit="5">5</button>
+        <button type="button" class="pin-key" data-digit="6">6</button>
+        <button type="button" class="pin-key" data-digit="7">7</button>
+        <button type="button" class="pin-key" data-digit="8">8</button>
+        <button type="button" class="pin-key" data-digit="9">9</button>
+        <button type="button" class="pin-key pin-key-muted" id="btn-pin-clear" title="Xóa hết">C</button>
+        <button type="button" class="pin-key" data-digit="0">0</button>
+        <button type="button" class="pin-key pin-key-muted" id="btn-pin-back" title="Xóa 1 số">⌫</button>
+      </div>
+
+      <button type="button" id="btn-forgot-pin" class="lock-forgot-btn hidden">Quên mã PIN? Đặt lại mã PIN</button>
+    </div>
+  </div>
+
+  <!-- Hiệu ứng viền đỏ nhấp nháy khi ở mức Nguy Kịch / Cháy Túi -->
+  <div id="critical-vignette" class="critical-vignette" aria-hidden="true"></div>
+
+  <!-- Thanh cảnh báo khẩn cấp trên cùng -->
+  <div id="emergency-banner" class="emergency-banner hidden" role="alert">
+    <div class="emergency-banner-inner">
+      <span class="pulse-dot"></span>
+      <span id="emergency-banner-text">CẢNH BÁO: Ngân sách đang ở mức nguy kịch!</span>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <!-- HEADER -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" id="brand-icon">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">VÍ BÁO ĐỘNG</h1>
+          <p class="brand-subtitle">Hệ thống sinh tồn & cảnh báo tài chính</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-lock-now" class="icon-btn" title="Khóa màn hình ngay">
+          <span>🔒</span>
+          <span class="btn-label">Khóa</span>
+        </button>
+        <button id="btn-cloud-sync" class="icon-btn cloud-btn" title="Đồng bộ CSDL Google Sheets">
+          <span id="cloud-dot" class="cloud-dot"></span>
+          <span id="cloud-label" class="btn-label">Google Sheets</span>
+        </button>
+        <button id="btn-sound" class="icon-btn" title="Bật/Tắt âm thanh cảnh báo" aria-pressed="true">
+          <span id="sound-icon">🔊</span>
+          <span class="btn-label">Âm thanh</span>
+        </button>
+        <button id="btn-open-settings" class="icon-btn" title="Thiết lập ngân sách & kỳ lương">
+          <span>⚙️</span>
+          <span class="btn-label">Thiết lập</span>
+        </button>
+        <button id="btn-add-expense-top" class="primary-btn">
+          <span>+</span> Ghi chi tiêu
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN DASHBOARD -->
+    <main class="dashboard">
+      <!-- HERO: BẢNG SINH HIỆU VÍ (WALLET VITAL SIGNS) -->
+      <section class="vital-card" id="vital-card">
+        <div class="vital-top">
+          <div class="status-badge-wrap">
+            <span class="status-badge" id="status-badge">
+              <span class="status-dot"></span>
+              <span id="status-level-text">CẤP 1 • AN TOÀN</span>
+            </span>
+            <span class="cycle-chip" id="cycle-chip">Còn 15 ngày đến kỳ lương</span>
+          </div>
+
+          <div class="bpm-readout" title="Nhịp tim tài chính phản ánh mức độ căng thẳng của ví">
+            <span class="bpm-heart">❤️</span>
+            <span id="bpm-value" class="mono">68</span>
+            <span class="bpm-unit">BPM</span>
+          </div>
+        </div>
+
+        <div class="vital-main-grid">
+          <div class="vital-balance-col">
+            <div class="label-muted">TIỀN KHẢ DỤNG THỰC TẾ CÒN LẠI</div>
+            <div class="balance-amount mono" id="remaining-balance">0 ₫</div>
+            <div class="balance-sub" id="balance-sub">
+              Trên tổng <strong id="spendable-total" class="mono">0 ₫</strong> được phép tiêu tháng này
+              <span class="tooltip-hint" id="locked-summary"></span>
+            </div>
+
+            <!-- Thanh Máu Ví (Wallet HP Bar) -->
+            <div class="hp-bar-section">
+              <div class="hp-bar-header">
+                <span class="hp-label">MÁU VÍ (HP)</span>
+                <span class="hp-percent mono" id="hp-percent">100%</span>
+              </div>
+              <div class="hp-track">
+                <div class="hp-fill" id="hp-fill" style="width: 100%"></div>
+                <div class="hp-marker" style="left: 15%" title="Ngưỡng Nguy Kịch (15%)"></div>
+                <div class="hp-marker" style="left: 35%" title="Ngưỡng Báo Động Cam (35%)"></div>
+              </div>
+              <div class="hp-scale">
+                <span>💀 Cháy túi</span>
+                <span>🚨 Nguy kịch</span>
+                <span>⚠️ Cảnh giác</span>
+                <span>💚 An toàn</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Màn hình nhịp tim ECG & Thông điệp thức tỉnh -->
+          <div class="vital-ecg-col">
+            <div class="ecg-monitor">
+              <canvas id="ecg-canvas" width="360" height="96"></canvas>
+              <div class="ecg-overlay-label mono" id="ecg-status-code">SYS: NOMINAL</div>
+            </div>
+            <div class="wakeup-box" id="wakeup-box">
+              <div class="wakeup-icon" id="wakeup-icon">🛡️</div>
+              <div class="wakeup-content">
+                <div class="wakeup-title" id="wakeup-title">Tài chính đang ổn định</div>
+                <p class="wakeup-desc" id="wakeup-desc">Hãy duy trì nhịp chi tiêu hiện tại để sống khỏe đến ngày lĩnh lương.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 CHỈ SỐ TỬ THẦN (KEY REALITY METRICS) -->
+        <div class="reality-grid">
+          <div class="reality-tile" id="tile-daily">
+            <div class="tile-label">ĐƯỢC PHÉP TIÊU HÔM NAY</div>
+            <div class="tile-value mono" id="daily-safe-limit">0 ₫</div>
+            <div class="tile-sub" id="today-spent-sub">Đã tiêu hôm nay: 0 ₫</div>
+            <div class="mini-progress">
+              <div class="mini-progress-fill" id="today-progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="reality-tile" id="tile-runway">
+            <div class="tile-label">SỐ NGÀY SỐNG SÓT (RUNWAY)</div>
+            <div class="tile-value mono" id="runway-days">-- ngày</div>
+            <div class="tile-sub" id="runway-compare">Tốc độ đốt: 0 ₫/ngày</div>
+          </div>
+
+          <div class="reality-tile" id="tile-survival">
+            <div class="tile-label">QUY ĐỔI SINH TỒN</div>
+            <div class="tile-value mono" id="survival-meals">0 bữa cơm</div>
+            <div class="tile-sub" id="survival-noodles">Hoặc 0 gói mì tôm</div>
+          </div>
+
+          <div class="reality-tile tile-saved" id="tile-saved">
+            <div class="tile-label">TIỀN ĐÃ CỨU KHỎI BỐC ĐỒNG</div>
+            <div class="tile-value mono" id="impulse-saved">0 ₫</div>
+            <div class="tile-sub" id="impulse-saved-count">0 lần kìm lòng thành công</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- THANH CHUYỂN 2 TAB CHÍNH -->
+      <nav class="tab-nav" role="tablist" aria-label="Chức năng chính">
+        <button type="button" class="tab-btn active" data-tab="expenses" role="tab" aria-selected="true">
+          <span>📊</span>
+          <span>Chi Tiêu & Hạn Mức</span>
+          <span id="badge-over-limits" class="tab-badge tab-badge-danger hidden">0</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="consumables" role="tab" aria-selected="false">
+          <span>🧴</span>
+          <span>Chu Kỳ Đồ Dùng</span>
+          <span id="badge-low-consumables" class="tab-badge tab-badge-warn hidden">0</span>
+        </button>
+      </nav>
+
+      <!-- ===================================================
+           TAB 1: CHI TIÊU & HẠN MỨC DANH MỤC
+           =================================================== -->
+      <div id="tab-expenses" class="tab-panel">
+        <div class="workspace-grid">
+          <!-- CỘT TRÁI: THÊM NHANH & LỊCH SỬ CHI TIÊU -->
+          <div class="col-main">
+            <!-- FORM GHI CHI TIÊU NHANH VỚI BỘ ĐO "ĐỘ ĐAU" TRỰC TIẾP -->
+            <section class="panel" id="quick-add-panel">
+              <div class="panel-header">
+                <h2>💸 Ghi Nhận Chi Tiêu Mới</h2>
+                <div class="quick-header-tools">
+                  <button type="button" id="btn-voice-input" class="voice-btn" title="Nói tiếng Việt để tự điền khoản chi (VD: Cafe sữa bác 8 25 nghìn)">
+                    <span class="voice-mic-icon">🎙️</span>
+                    <span id="voice-btn-text">Nói để ghi</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- THANH CHỌN NHANH 1-CHẠM (KHOẢN LẶP ĐI LẶP LẠI) -->
+              <div class="quick-presets-section">
+                <div class="quick-presets-top">
+                  <span class="quick-presets-label">⚡ CHỌN NHANH 1-CHẠM (bấm là ghi ngay):</span>
+                  <button type="button" id="btn-manage-presets" class="link-btn">+ Tùy chỉnh</button>
+                </div>
+                <div id="quick-presets-bar" class="quick-presets-bar"></div>
+              </div>
+
+              <!-- HIỂN THỊ KẾT QUẢ GIỌNG NÓI -->
+              <div id="voice-status-bar" class="voice-status-bar hidden">
+                <span class="voice-wave"></span>
+                <span id="voice-status-text">Đang lắng nghe... Hãy nói ví dụ: "Cafe sữa bác 8 25 nghìn"</span>
+              </div>
+
+              <form id="expense-form" class="expense-form" novalidate>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="exp-amount">Số tiền (VNĐ)</label>
+                    <div class="input-money-wrap">
+                      <input type="text" id="exp-amount" inputmode="numeric" placeholder="Ví dụ: 65.000" autocomplete="off" required />
+                      <span class="currency-suffix">₫</span>
+                    </div>
+                    <div class="quick-amounts">
+                      <button type="button" class="chip-btn" data-add="25000">+25k</button>
+                      <button type="button" class="chip-btn" data-add="50000">+50k</button>
+                      <button type="button" class="chip-btn" data-add="100000">+100k</button>
+                      <button type="button" class="chip-btn" data-add="200000">+200k</button>
+                      <button type="button" class="chip-btn" data-add="500000">+500k</button>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="exp-title">Bạn mua / chi gì?</label>
+                    <input type="text" id="exp-title" placeholder="Ví dụ: Trà sữa full topping, Cơm trưa..." maxlength="80" required />
+                  </div>
+                </div>
+
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="exp-category">Danh mục</label>
+                    <select id="exp-category">
+                      <option value="food">🍚 Ăn uống cơ bản</option>
+                      <option value="coffee">🧋 Trà sữa / Cà phê / Ăn vặt</option>
+                      <option value="transport">🛵 Di chuyển / Xăng xe</option>
+                      <option value="shopping">🛍️ Mua sắm / Săn sale</option>
+                      <option value="entertainment">🎮 Giải trí / Nhậu / Đi chơi</option>
+                      <option value="bills">⚡ Hóa đơn / Điện nước / Net</option>
+                      <option value="health">💊 Y tế / Sức khỏe</option>
+                      <option value="faith">🙏 Tín ngưỡng</option>
+                      <option value="gifts">🧧 Hiếu Hỉ</option>
+                      <option value="other">📦 Khác</option>
+                    </select>
+                  </div>
+
+                  <div class="form-group">
+                    <label>Tính cấp thiết</label>
+                    <div class="segmented-control" role="radiogroup" aria-label="Tính cấp thiết">
+                      <label class="seg-option">
+                        <input type="radio" name="exp-need" value="need" checked />
+                        <span>🛡️ Cần thiết</span>
+                      </label>
+                      <label class="seg-option seg-want">
+                        <input type="radio" name="exp-need" value="want" />
+                        <span>🔥 Muốn / Bốc đồng</span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div class="form-group">
+                    <label for="exp-date">Ngày chi</label>
+                    <input type="date" id="exp-date" required />
+                  </div>
+                </div>
+
+                <!-- LIVE PAIN PREVIEW (BỘ ĐO ĐỘ ĐAU TRỰC TIẾP) -->
+                <div id="pain-preview" class="pain-preview hidden">
+                  <div class="pain-preview-header">
+                    <span>⚡ TÁC ĐỘNG NẾU BẠN CHI KHOẢN NÀY:</span>
+                    <span id="pain-severity-tag" class="pain-tag">Nhẹ</span>
+                  </div>
+                  <div class="pain-metrics">
+                    <div class="pain-item">
+                      <span class="pain-k">Đốt sức lao động</span>
+                      <strong class="pain-v mono" id="pain-hours">0 giờ làm</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Mất đi</span>
+                      <strong class="pain-v mono" id="pain-meals">0 bữa cơm</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Hạn mức/ngày tụt còn</span>
+                      <strong class="pain-v mono" id="pain-new-daily">0 ₫</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Máu ví sau khi tiêu</span>
+                      <strong class="pain-v mono" id="pain-new-hp">100%</strong>
+                    </div>
+                  </div>
+                  <div id="pain-warning-note" class="pain-warning-note hidden"></div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="button" id="btn-cancel-impulse" class="save-impulse-btn hidden">
+                    🛑 Thôi không mua nữa! (Cứu tiền)
+                  </button>
+                  <button type="submit" id="btn-submit-expense" class="submit-btn">
+                    Ghi nhận chi tiêu
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            <!-- LỊCH SỬ CHI TIÊU -->
+            <section class="panel">
+              <div class="panel-header">
+                <h2>📋 Nhật Ký Đốt Tiền</h2>
+                <div class="filter-bar">
+                  <div class="filter-date-wrap">
+                    <input type="date" id="filter-date" aria-label="Lọc theo ngày" title="Lọc chi tiêu theo ngày" />
+                    <button type="button" id="btn-clear-filter-date" class="clear-date-btn hidden" title="Xem tất cả các ngày">✕</button>
+                  </div>
+                  <select id="filter-type" aria-label="Lọc theo tính cấp thiết">
+                    <option value="all">Tất cả khoản chi</option>
+                    <option value="want">🔥 Chỉ khoản Muốn / Bốc đồng</option>
+                    <option value="need">🛡️ Chỉ khoản Cần thiết</option>
+                  </select>
+                  <input type="search" id="filter-search" placeholder="Tìm món đã mua..." />
+                </div>
+              </div>
+
+              <div id="expense-list" class="expense-list"></div>
+            </section>
+          </div>
+
+          <!-- CỘT PHẢI: HẠN MỨC DANH MỤC, PHÂN TÍCH & MÔ PHỎNG -->
+          <div class="col-side">
+            <!-- HẠN MỨC TỪNG DANH MỤC (TÍNH NĂNG 1) -->
+            <section class="panel">
+              <div class="panel-header">
+                <h2>🎯 Hạn Mức Từng Mục</h2>
+                <button type="button" id="btn-open-cat-limits" class="ghost-btn">⚙️ Đặt hạn mức</button>
+              </div>
+              <div id="category-breakdown" class="category-breakdown"></div>
+            </section>
+
+            <!-- TỶ LỆ CẦN VS MUỐN -->
+            <section class="panel">
+              <div class="panel-header">
+                <h2>⚖️ Sinh Tồn vs Hưởng Thụ</h2>
+              </div>
+              <div class="need-want-bar-wrap">
+                <div class="nw-labels">
+                  <span>🛡️ Cần thiết: <strong id="nw-need-pct" class="mono">0%</strong></span>
+                  <span>🔥 Muốn/Bốc đồng: <strong id="nw-want-pct" class="mono">0%</strong></span>
+                </div>
+                <div class="nw-bar">
+                  <div id="nw-need-fill" class="nw-need-fill" style="width: 50%"></div>
+                  <div id="nw-want-fill" class="nw-want-fill" style="width: 50%"></div>
+                </div>
+                <p id="nw-verdict" class="nw-verdict">Chưa có dữ liệu chi tiêu trong chu kỳ này.</p>
+              </div>
+            </section>
+
+            <!-- BIỂU ĐỒ TỐC ĐỘ ĐỐT TIỀN 7 NGÀY GẦN NHẤT -->
+            <section class="panel">
+              <div class="panel-header">
+                <h2>🔥 Nhịp Đốt Tiền 7 Ngày</h2>
+                <span class="panel-hint">Đường nét đứt = Hạn mức an toàn/ngày</span>
+              </div>
+              <div class="chart-wrap">
+                <canvas id="burn-chart" width="420" height="200"></canvas>
+              </div>
+            </section>
+
+            <!-- KẾ HOẠCH SINH TỒN / MÔ PHỎNG NHANH -->
+            <section class="panel panel-compact">
+              <div class="panel-header">
+                <h2>🧪 Thử Cảm Giác & Sao Lưu</h2>
+              </div>
+              <p class="muted-text">Trải nghiệm nhanh các cấp báo động hoặc sao lưu toàn bộ dữ liệu của bạn.</p>
+              <div class="preset-actions">
+                <button type="button" class="ghost-btn" id="btn-demo-warning">⚠️ Mẫu: Sắp hết tiền</button>
+                <button type="button" class="ghost-btn ghost-danger" id="btn-demo-critical">🚨 Mẫu: Báo động đỏ</button>
+                <button type="button" class="ghost-btn" id="btn-export-json">⬇️ Xuất JSON</button>
+                <label class="ghost-btn file-btn">
+                  ⬆️ Nhập JSON
+                  <input type="file" id="input-import-json" accept="application/json" hidden />
+                </label>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================================================
+           TAB 2: CHU KỲ ĐỒ DÙNG / TIÊU HAO
+           =================================================== -->
+      <div id="tab-consumables" class="tab-panel hidden">
+        <section class="summary-strip">
+          <div class="summary-card summary-card-accent">
+            <div class="tile-label">CHI PHÍ ĐỒ TIÊU HAO CỐ ĐỊNH / THÁNG</div>
+            <div class="summary-big mono" id="cons-monthly-total">0 ₫/tháng</div>
+            <div class="tile-sub" id="cons-synced-note">Cộng dồn từ các món đồ dùng định kỳ</div>
+          </div>
+
+          <div class="summary-card" id="cons-alert-card">
+            <div class="tile-label">TÌNH TRẠNG KHO ĐỒ CÁ NHÂN</div>
+            <div class="summary-big mono" id="cons-low-count">0 món sắp hết</div>
+            <div class="tile-sub" id="cons-active-count">Đang theo dõi 0 món đồ</div>
+          </div>
+
+          <div class="summary-card summary-actions-card">
+            <div class="tile-label">ĐỒNG BỘ NGÂN SÁCH</div>
+            <div class="summary-btn-group">
+              <button type="button" id="btn-sync-consumables" class="primary-btn">
+                🔄 Cộng vào Chi Cố Định
+              </button>
+            </div>
+            <div class="tile-sub" id="cons-sync-status">Giúp bạn không bị hụt tiền khi đồ hết cùng lúc</div>
+          </div>
+        </section>
+
+        <div class="workspace-grid">
+          <div class="col-main">
+            <!-- FORM THÊM ĐỒ DÙNG & TÍNH NGAY VÒNG ĐỜI -->
+            <section class="panel">
+              <div class="panel-header">
+                <h2>➕ Thêm Đồ Tiêu Dùng & Tính Ngày Hết</h2>
+                <span class="panel-hint">Chọn mẫu gợi ý nhanh hoặc tự nhập dung tích</span>
+              </div>
+
+              <div class="preset-chips-row" id="consumable-presets">
+                <button type="button" class="chip-btn" data-preset="shampoo">🧴 Dầu gội 180ml</button>
+                <button type="button" class="chip-btn" data-preset="bodywash">🧼 Sữa tắm 500ml</button>
+                <button type="button" class="chip-btn" data-preset="cleanser">🫧 Sữa rửa mặt 100ml</button>
+                <button type="button" class="chip-btn" data-preset="toothpaste">🪥 Kem đánh răng 150g</button>
+                <button type="button" class="chip-btn" data-preset="detergent">🧺 Nước giặt 2000ml</button>
+              </div>
+
+              <form id="consumable-form" class="expense-form" novalidate>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="cons-name">Tên món đồ</label>
+                    <input type="text" id="cons-name" placeholder="Ví dụ: Dầu gội Clear 180ml" maxlength="60" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="cons-price">Giá mua (VNĐ)</label>
+                    <div class="input-money-wrap">
+                      <input type="text" id="cons-price" inputmode="numeric" placeholder="145.000" required />
+                      <span class="currency-suffix">₫</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-row-4">
+                  <div class="form-group">
+                    <label for="cons-volume">Tổng dung tích / SL</label>
+                    <input type="number" id="cons-volume" min="1" step="any" placeholder="180" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="cons-unit">Đơn vị</label>
+                    <select id="cons-unit">
+                      <option value="ml">ml</option>
+                      <option value="g">gam (g)</option>
+                      <option value="lần">lần / viên</option>
+                      <option value="cuộn">cuộn / gói</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="cons-per-use">Lượng dùng / lần</label>
+                    <input type="number" id="cons-per-use" min="0.1" step="any" placeholder="6" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="cons-freq-week">Số lần dùng / tuần</label>
+                    <input type="number" id="cons-freq-week" min="0.5" max="35" step="0.5" placeholder="3" required />
+                  </div>
+                </div>
+
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="cons-start-date">Ngày bắt đầu mở dùng</label>
+                    <input type="date" id="cons-start-date" required />
+                  </div>
+                  <div class="form-group checkbox-align">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="cons-also-expense" />
+                      <span>Ghi luôn khoản mua này vào Nhật Ký Chi Tiêu hôm nay</span>
+                    </label>
+                  </div>
+                </div>
+
+                <!-- LIVE LIFECYCLE CALCULATION PREVIEW -->
+                <div id="cons-preview" class="pain-preview hidden">
+                  <div class="pain-preview-header">
+                    <span>🧮 DỰ BÁO VÒNG ĐỜI SẢN PHẨM:</span>
+                    <span id="cons-preview-days" class="pain-tag">0 ngày</span>
+                  </div>
+                  <div class="pain-metrics">
+                    <div class="pain-item">
+                      <span class="pain-k">Tổng số lần dùng</span>
+                      <strong class="pain-v mono" id="cons-p-uses">0 lần</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Thời gian dùng hết</span>
+                      <strong class="pain-v mono" id="cons-p-duration">0 ngày</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Ngày dự kiến hết</span>
+                      <strong class="pain-v mono" id="cons-p-enddate">--/--/----</strong>
+                    </div>
+                    <div class="pain-item">
+                      <span class="pain-k">Chi phí cố định/tháng</span>
+                      <strong class="pain-v mono" id="cons-p-monthly" style="color:var(--accent)">0 ₫/tháng</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="submit-btn">Lưu & Theo dõi chu kỳ</button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <div class="col-side">
+            <section class="panel">
+              <div class="panel-header">
+                <h2>📦 Đồ Dùng Đang Theo Dõi</h2>
+                <span class="panel-hint">Bấm "Đã hết" để app học tốc độ dùng thực tế</span>
+              </div>
+              <div id="consumables-list" class="consumables-list"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL 1: CỔNG KIỂM DUYỆT CHI TIÊU (IMPULSE FRICTION CHECK) -->
+  <div id="friction-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="friction-title">
+    <div class="modal-card modal-danger">
+      <div class="modal-icon-big" id="friction-icon">🚨</div>
+      <h3 id="friction-title">KHOAN ĐÃ! DỪNG LẠI 3 GIÂY!</h3>
+      <p id="friction-message" class="friction-message">
+        Bạn đang định tiêu khoản này trong khi ví đang ở mức báo động!
+      </p>
+
+      <div class="friction-stats" id="friction-stats"></div>
+
+      <div class="friction-actions">
+        <button type="button" id="btn-friction-save" class="save-impulse-btn btn-lg">
+          🛡️ THÔI KHÔNG MUA — CỨU ĐƯỢC <span id="friction-save-amount" class="mono">0 ₫</span>!
+        </button>
+        <button type="button" id="btn-friction-proceed" class="danger-outline-btn" disabled>
+          Vẫn quyết định tiêu (Chờ 3s...)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: THIẾT LẬP NGÂN SÁCH & KỲ LƯƠNG -->
+  <div id="settings-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="settings-title">⚙️ Thiết Lập Sinh Tồn Tài Chính</h3>
+        <button type="button" id="btn-close-settings" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <p class="muted-text">
+        Bí quyết để <strong>không ảo tưởng mình giàu</strong>: Trừ ngay tiền nhà, hóa đơn cố định và quỹ tiết kiệm khóa cứng ra khỏi thu nhập. Bạn chỉ được tiêu phần còn lại!
+      </p>
+
+      <form id="settings-form" class="settings-form">
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="set-income">Tổng thu nhập / tháng (VNĐ)</label>
+            <input type="text" id="set-income" inputmode="numeric" required placeholder="12.000.000" />
+          </div>
+          <div class="form-group">
+            <label for="set-savings">Trích tiết kiệm / tháng</label>
+            <input type="text" id="set-savings" inputmode="numeric" required placeholder="2.000.000" />
+          </div>
+          <div class="form-group">
+            <label for="set-invest">Trích đầu tư (DCA) / tháng</label>
+            <input type="text" id="set-invest" inputmode="numeric" required placeholder="1.000.000" />
+          </div>
+        </div>
+
+        <!-- QUẢN LÝ CHI PHÍ CỐ ĐỊNH CHI TIẾT -->
+        <div class="fixed-costs-box">
+          <div class="fixed-costs-header">
+            <span>📌 Chi Phí Cố Định Chi Tiết <small style="color:var(--text-dim); font-weight:500;">(tự tính vào Hạn Mức danh mục)</small></span>
+            <strong id="set-fixed-total-label" class="mono" style="color:#fca5a5">0 ₫</strong>
+          </div>
+          <div class="fixed-add-row">
+            <input type="text" id="fx-new-name" placeholder="Tên khoản (VD: Tiền nhà, Điện nước...)" maxlength="45" />
+            <input type="text" id="fx-new-amount" inputmode="numeric" placeholder="Số tiền" />
+            <select id="fx-new-category" aria-label="Danh mục khoản cố định">
+              <option value="bills">⚡ Hóa đơn</option>
+              <option value="food">🍚 Ăn uống</option>
+              <option value="transport">🛵 Di chuyển</option>
+              <option value="health">💊 Y tế</option>
+              <option value="faith">🙏 Tín ngưỡng</option>
+              <option value="gifts">🧧 Hiếu Hỉ</option>
+              <option value="coffee">🧋 Cà phê</option>
+              <option value="shopping">🛍️ Mua sắm</option>
+              <option value="entertainment">🎮 Giải trí</option>
+              <option value="other">📦 Khác</option>
+            </select>
+            <button type="button" id="btn-add-fixed-item" class="ghost-btn">+ Thêm</button>
+          </div>
+          <div id="fixed-items-list" class="fixed-items-list"></div>
+        </div>
+
+        <div class="spendable-preview-box">
+          <span>👉 Ngân sách thực sự ĐƯỢC PHÉP TIÊU:</span>
+          <strong id="set-spendable-preview" class="mono">5.500.000 ₫</strong>
+        </div>
+
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="set-payday">Ngày lĩnh lương</label>
+            <input type="number" id="set-payday" min="1" max="31" required value="1" />
+          </div>
+          <div class="form-group">
+            <label for="set-hourly">Lương / giờ (VNĐ)</label>
+            <input type="text" id="set-hourly" inputmode="numeric" required placeholder="65.000" />
+          </div>
+          <div class="form-group">
+            <label for="set-meal-price">Giá 1 bữa cơm</label>
+            <input type="text" id="set-meal-price" inputmode="numeric" required placeholder="35.000" />
+          </div>
+        </div>
+
+        <div class="fixed-costs-box" style="padding:10px 12px;">
+          <div class="fixed-costs-header">
+            <span>🔐 Bảo Mật Màn Hình Khóa (PIN 4 số)</span>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <label class="checkbox-label" style="font-size:0.78rem;">
+                <input type="checkbox" id="set-lock-enabled" checked />
+                <span>Bật khóa</span>
+              </label>
+              <button type="button" id="btn-change-pin" class="ghost-btn" style="padding:5px 10px; font-size:0.75rem;">Đổi PIN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button type="button" id="btn-reset-all" class="danger-text-btn">🗑️ Xóa toàn bộ chi tiêu</button>
+          <div class="settings-footer-right">
+            <button type="button" id="btn-cancel-settings" class="ghost-btn">Hủy</button>
+            <button type="submit" class="primary-btn">Lưu thiết lập</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: ĐẶT HẠN MỨC RIÊNG CHO TỪNG DANH MỤC -->
+  <div id="cat-limits-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cat-limits-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="cat-limits-title">🎯 Giới Hạn Ngân Sách Từng Mục</h3>
+        <button type="button" id="btn-close-cat-limits" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <p class="muted-text">
+        Đặt mức trần/tháng cho từng mục (để trống = không giới hạn). Nếu chi vượt trần, app sẽ báo đỏ và bật Cổng Kiểm Duyệt 3 giây!
+      </p>
+      <form id="cat-limits-form" class="settings-form">
+        <div id="cat-limits-inputs" class="cat-limits-grid"></div>
+        <div class="settings-footer">
+          <button type="button" id="btn-clear-cat-limits" class="danger-text-btn">Xóa hết giới hạn</button>
+          <div class="settings-footer-right">
+            <button type="button" id="btn-cancel-cat-limits" class="ghost-btn">Hủy</button>
+            <button type="submit" class="primary-btn">Lưu hạn mức</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: XÁC NHẬN ĐÃ XÀI HẾT & MUA LẠI ĐỒ DÙNG -->
+  <div id="restock-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="restock-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="restock-title">✅ Ghi Nhận Đã Dùng Hết</h3>
+        <button type="button" id="btn-close-restock" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <div id="restock-summary" class="spendable-preview-box" style="margin-bottom:14px; flex-direction:column; align-items:flex-start; gap:4px;"></div>
+      <form id="restock-form" class="settings-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="restock-price">Giá mua chai/gói mới (VNĐ)</label>
+            <input type="text" id="restock-price" inputmode="numeric" required />
+          </div>
+          <div class="form-group">
+            <label for="restock-date">Ngày mở dùng chai mới</label>
+            <input type="date" id="restock-date" required />
+          </div>
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="restock-log-expense" checked />
+          <span>Ghi luôn khoản mua mới này vào Nhật Ký Chi Tiêu</span>
+        </label>
+        <div class="settings-footer">
+          <span></span>
+          <div class="settings-footer-right">
+            <button type="button" id="btn-cancel-restock" class="ghost-btn">Hủy</button>
+            <button type="submit" class="primary-btn">Cập nhật chu kỳ mới</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 5: ĐỒNG BỘ CSDL GOOGLE SHEETS -->
+  <div id="cloud-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="cloud-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="cloud-title">☁️ Đồng Bộ CSDL Google Sheets</h3>
+        <button type="button" id="btn-close-cloud" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <p class="muted-text">
+        Kết nối với bảng tính <a href="https://docs.google.com/spreadsheets/d/1MvRnP06oV61OKeT_jFOaGZ4_MHvspcdS-Uiu78_l0z0/edit" target="_blank" rel="noopener" style="color:var(--accent); font-weight:700;">VÍ BÁO ĐỘNG — CSDL Chi Tiêu ↗</a> qua Google Apps Script để tự động đồng bộ giữa điện thoại và máy tính.
+      </p>
+
+      <div id="cloud-status-box" class="spendable-preview-box" style="margin-bottom:14px;">
+        <span>Trạng thái:</span>
+        <strong id="cloud-status-text">Chưa kết nối</strong>
+      </div>
+
+      <form id="cloud-form" class="settings-form">
+        <div class="form-group">
+          <label for="cloud-url">Google Apps Script Web App URL</label>
+          <input type="text" id="cloud-url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" />
+        </div>
+        <div class="form-group">
+          <label for="cloud-pin">Mã PIN bí mật (khớp với SECRET_PIN trong Apps Script)</label>
+          <input type="text" id="cloud-pin" placeholder="123456" autocomplete="off" />
+        </div>
+
+        <div class="preset-actions" style="margin-top:4px;">
+          <button type="button" id="btn-cloud-pull" class="ghost-btn">⬇️ Tải từ Sheet về</button>
+          <button type="button" id="btn-cloud-push" class="ghost-btn">⬆️ Đẩy máy lên Sheet</button>
+        </div>
+
+        <div class="settings-footer">
+          <button type="button" id="btn-cloud-disconnect" class="danger-text-btn">Ngắt kết nối</button>
+          <div class="settings-footer-right">
+            <button type="button" id="btn-cancel-cloud" class="ghost-btn">Đóng</button>
+            <button type="submit" class="primary-btn">Lưu & Đồng bộ</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 6: QUẢN LÝ NÚT CHỌN NHANH (KHOẢN LẶP ĐI LẶP LẠI) -->
+  <div id="quick-presets-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="qp-modal-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="qp-modal-title">⚡ Khoản Chi Lặp Đi Lặp Lại (Chọn Nhanh)</h3>
+        <button type="button" id="btn-close-qp" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <p class="muted-text">
+        Thêm các khoản bạn hay chi nhất (Cafe sữa, Gửi xe, Đổ xăng, Ăn sáng...) để chỉ cần bấm 1 chạm là ghi xong!
+      </p>
+
+      <form id="qp-form" class="settings-form" style="margin-bottom:16px;">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="qp-title">Tên khoản chi</label>
+            <input type="text" id="qp-title" placeholder="VD: Cafe sữa bác 8" maxlength="40" required />
+          </div>
+          <div class="form-group">
+            <label for="qp-amount">Số tiền cố định (VNĐ)</label>
+            <input type="text" id="qp-amount" inputmode="numeric" placeholder="25.000" required />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="qp-icon">Icon</label>
+            <select id="qp-icon">
+              <option value="☕">☕ Cà phê</option>
+              <option value="🧋">🧋 Trà sữa</option>
+              <option value="⛽">⛽ Đổ xăng</option>
+              <option value="🅿️">🅿️ Gửi xe</option>
+              <option value="🍚">🍚 Cơm / Ăn</option>
+              <option value="🍜">🍜 Phở / Bún</option>
+              <option value="🛵">🛵 Grab / Xe</option>
+              <option value="🛒">🛒 Siêu thị</option>
+              <option value="💊">💊 Thuốc</option>
+              <option value="⚡">⚡ Khác</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qp-category">Danh mục</label>
+            <select id="qp-category">
+              <option value="coffee">🧋 Trà sữa / Cà phê</option>
+              <option value="transport">🛵 Di chuyển / Xăng</option>
+              <option value="food">🍚 Ăn uống cơ bản</option>
+              <option value="shopping">🛍️ Mua sắm</option>
+              <option value="entertainment">🎮 Giải trí</option>
+              <option value="bills">⚡ Hóa đơn</option>
+              <option value="health">💊 Y tế</option>
+              <option value="faith">🙏 Tín ngưỡng</option>
+              <option value="gifts">🧧 Hiếu Hỉ</option>
+              <option value="other">📦 Khác</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="qp-need">Loại</label>
+            <select id="qp-need">
+              <option value="need">🛡️ Cần thiết</option>
+              <option value="want">🔥 Muốn</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="submit" class="primary-btn">+ Thêm nút chọn nhanh</button>
+        </div>
+      </form>
+
+      <div id="qp-manage-list" class="expense-list" style="max-height:220px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 7: CHỈNH SỬA KHOẢN CHI TIÊU -->
+  <div id="edit-expense-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-exp-modal-title">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h3 id="edit-exp-modal-title">✏️ Chỉnh Sửa Khoản Chi</h3>
+        <button type="button" id="btn-close-edit-exp" class="close-x" aria-label="Đóng">✕</button>
+      </div>
+      <form id="edit-expense-form" class="settings-form">
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="edit-exp-amount">Số tiền (VNĐ)</label>
+            <div class="input-money-wrap">
+              <input type="text" id="edit-exp-amount" inputmode="numeric" required />
+              <span class="currency-suffix">₫</span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="edit-exp-title">Tên khoản chi</label>
+            <input type="text" id="edit-exp-title" maxlength="80" required />
+          </div>
+        </div>
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="edit-exp-category">Danh mục</label>
+            <select id="edit-exp-category">
+              <option value="food">🍚 Ăn uống cơ bản</option>
+              <option value="coffee">🧋 Trà sữa / Cà phê / Ăn vặt</option>
+              <option value="transport">🛵 Di chuyển / Xăng xe</option>
+              <option value="shopping">🛍️ Mua sắm / Săn sale</option>
+              <option value="entertainment">🎮 Giải trí / Nhậu / Đi chơi</option>
+              <option value="bills">⚡ Hóa đơn / Điện nước / Net</option>
+              <option value="health">💊 Y tế / Sức khỏe</option>
+              <option value="other">📦 Khác</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-exp-need">Tính cấp thiết</label>
+            <select id="edit-exp-need">
+              <option value="need">🛡️ Cần thiết</option>
+              <option value="want">🔥 Muốn / Bốc đồng</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-exp-date">Ngày chi</label>
+            <input type="date" id="edit-exp-date" required />
+          </div>
+        </div>
+        <div class="settings-footer">
+          <span></span>
+          <div class="settings-footer-right">
+            <button type="button" id="btn-cancel-edit-exp" class="ghost-btn">Hủy</button>
+            <button type="submit" class="primary-btn">Lưu thay đổi</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
