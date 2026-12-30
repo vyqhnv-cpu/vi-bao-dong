@@ -1467,6 +1467,118 @@ html[data-alert-level="dead"] .submit-btn {
   border-color: rgba(96, 165, 250, 0.55);
 }
 
+/* Fixed Reserve Callout on Hero */
+.fixed-reserve-bar {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.fixed-reserve-bar.is-done {
+  background: rgba(34, 197, 94, 0.1);
+  border-color: rgba(34, 197, 94, 0.3);
+  color: #86efac;
+}
+.fixed-reserve-bar.is-danger {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+}
+
+/* Fixed Costs Checklist Panel on Dashboard */
+.panel-sub-meta {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+.fixed-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fx-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+.fx-check-row.is-paid {
+  background: rgba(34, 197, 94, 0.08);
+  border-color: rgba(34, 197, 94, 0.24);
+}
+.fx-check-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.fx-check-icon {
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.fx-check-info {
+  min-width: 0;
+}
+.fx-check-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fx-check-row.is-paid .fx-check-name {
+  color: #bbf7d0;
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+.fx-check-meta {
+  font-size: 0.74rem;
+  color: var(--text-dim);
+  margin-top: 1px;
+}
+.fx-check-row.is-paid .fx-check-meta {
+  color: #86efac;
+}
+.fx-pay-btn {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  background: rgba(34, 197, 94, 0.14);
+  color: #86efac;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.fx-pay-btn:hover {
+  background: rgba(34, 197, 94, 0.28);
+  color: #ffffff;
+}
+.fx-undo-btn {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fx-undo-btn:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
 .fixed-items-list {
   display: flex;
   flex-direction: column;

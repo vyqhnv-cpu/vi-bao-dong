@@ -686,11 +686,30 @@
     const cycle = getPayCycleInfo(s.payday);
     const fixedTotal = getFixedTotal();
     s.fixedCosts = fixedTotal;
-    const spendableBudget = Math.max(0, s.income - fixedTotal - s.lockedSavings - (s.lockedInvest || 0));
+    // Wallet starts from real disposable pool (Income - Locked Savings - Locked Invest)
+    // Fixed costs are tracked as a Plan and only deducted when actually paid!
+    const spendableBudget = Math.max(0, s.income - s.lockedSavings - (s.lockedInvest || 0));
 
     const cycleExpenses = state.expenses.filter((e) => e.date >= cycle.startISO);
     const totalSpent = cycleExpenses.reduce((sum, e) => sum + e.amount, 0) + extraExpenseAmount;
     const remaining = spendableBudget - totalSpent;
+
+    // Track which planned fixed items have been paid in the current pay cycle
+    const fixedPlanStatus = (state.fixedItems || []).map((fx) => {
+      const paidId = `fxpaid_${fx.id}_${cycle.startISO}`;
+      const paidExp = cycleExpenses.find((e) => e.id === paidId || e.fixedItemId === fx.id);
+      return {
+        fx,
+        isPaid: Boolean(paidExp),
+        paidExp: paidExp || null,
+        plannedAmount: Number(fx.amount) || 0,
+      };
+    });
+    const unpaidFixedTotal = fixedPlanStatus
+      .filter((item) => !item.isPaid)
+      .reduce((sum, item) => sum + item.plannedAmount, 0);
+    const paidFixedCount = fixedPlanStatus.filter((item) => item.isPaid).length;
+    const freeAfterFixed = remaining - unpaidFixedTotal;
 
     const hpPercent = spendableBudget > 0 ? Math.max(0, Math.min(100, (remaining / spendableBudget) * 100)) : 0;
 
@@ -699,7 +718,8 @@
       .filter((e) => e.date === today)
       .reduce((sum, e) => sum + e.amount, 0) + extraExpenseAmount;
 
-    const remainingStartOfToday = remaining + todaySpent;
+    // Daily allowance reserves unpaid fixed costs so user doesn't eat into rent/bills
+    const remainingStartOfToday = freeAfterFixed + todaySpent;
     const dailyAllowanceTotal = Math.max(0, remainingStartOfToday / cycle.daysUntilPayday);
     const dailyRemainingToday = dailyAllowanceTotal - todaySpent;
 
@@ -709,7 +729,7 @@
     let level = "safe";
     if (remaining <= 0) {
       level = "dead";
-    } else if (hpPercent <= 15 || (avgDailyBurn > 0 && runwayDays < cycle.daysUntilPayday * 0.45 && hpPercent < 40)) {
+    } else if (freeAfterFixed < 0 || hpPercent <= 15 || (avgDailyBurn > 0 && runwayDays < cycle.daysUntilPayday * 0.45 && hpPercent < 40)) {
       level = "critical";
     } else if (hpPercent <= 35 || (avgDailyBurn > 0 && runwayDays < cycle.daysUntilPayday * 0.75 && hpPercent < 60)) {
       level = "warning";
@@ -722,17 +742,17 @@
     const needTotal = cycleExpenses.filter((e) => e.need === "need").reduce((a, b) => a + b.amount, 0);
     const wantTotal = cycleExpenses.filter((e) => e.need === "want").reduce((a, b) => a + b.amount, 0);
 
-    // Category spending map (INCLUDES fixed costs per category!)
+    // Category spending map: actual expenses (including paid fixed items) + ONLY UNPAID fixed plans (zero double counting!)
     const categorySpent = {};
     const categoryFixedSpent = {};
-    (state.fixedItems || []).forEach((fx) => {
-      const amt = Number(fx.amount) || 0;
-      const cat = fx.category || "bills";
-      categorySpent[cat] = (categorySpent[cat] || 0) + amt;
-      categoryFixedSpent[cat] = (categoryFixedSpent[cat] || 0) + amt;
-    });
     cycleExpenses.forEach((e) => {
       categorySpent[e.category] = (categorySpent[e.category] || 0) + e.amount;
+    });
+    fixedPlanStatus.forEach(({ fx, isPaid, plannedAmount }) => {
+      if (isPaid) return;
+      const cat = fx.category || "bills";
+      categorySpent[cat] = (categorySpent[cat] || 0) + plannedAmount;
+      categoryFixedSpent[cat] = (categoryFixedSpent[cat] || 0) + plannedAmount;
     });
 
     // Count categories over their budget cap
@@ -749,6 +769,10 @@
       cycleExpenses,
       totalSpent,
       remaining,
+      fixedPlanStatus,
+      unpaidFixedTotal,
+      paidFixedCount,
+      freeAfterFixed,
       hpPercent,
       todaySpent,
       dailyAllowanceTotal,
@@ -878,8 +902,31 @@
 
     $("remaining-balance").textContent = formatVND(m.remaining);
     $("spendable-total").textContent = formatVND(m.spendableBudget);
-    const totalLocked = state.settings.fixedCosts + state.settings.lockedSavings + (state.settings.lockedInvest || 0);
-    $("locked-summary").textContent = `(Đã trừ cứng ${formatVND(totalLocked)} tiền cố định, tiết kiệm & đầu tư)`;
+    const lockedSaveInv = state.settings.lockedSavings + (state.settings.lockedInvest || 0);
+    $("locked-summary").textContent = lockedSaveInv > 0
+      ? `(Đã tách riêng ${formatVND(lockedSaveInv)} tiết kiệm & đầu tư)`
+      : `(Bao gồm cả tiền dự trù chi phí cố định)`;
+
+    const reserveBar = $("fixed-reserve-bar");
+    if (reserveBar) {
+      const totalItems = m.fixedPlanStatus.length;
+      if (totalItems === 0) {
+        reserveBar.classList.add("hidden");
+      } else if (m.unpaidFixedTotal > 0) {
+        const unpaidCount = totalItems - m.paidFixedCount;
+        reserveBar.classList.remove("hidden", "is-done");
+        reserveBar.classList.toggle("is-danger", m.freeAfterFixed < 0);
+        if (m.freeAfterFixed < 0) {
+          reserveBar.innerHTML = `🚨 <strong>Đang tiêu lẹm vào tiền cố định!</strong> Còn ${unpaidCount} khoản cố định chưa đóng (<strong class="mono">${formatVND(m.unpaidFixedTotal)}</strong>) → Thiếu <strong class="mono">${formatVND(Math.abs(m.freeAfterFixed))}</strong>!`;
+        } else {
+          reserveBar.innerHTML = `📌 Plan cố định chưa đóng: <strong class="mono">${formatVND(m.unpaidFixedTotal)}</strong> (${unpaidCount} khoản) → Rảnh tay tiêu vặt: <strong class="mono">${formatVND(m.freeAfterFixed)}</strong>`;
+        }
+      } else {
+        reserveBar.classList.remove("hidden", "is-danger");
+        reserveBar.classList.add("is-done");
+        reserveBar.innerHTML = `✅ Đã đóng đủ toàn bộ <strong>${totalItems} khoản chi phí cố định</strong> tháng này!`;
+      }
+    }
 
     $("hp-percent").textContent = `${Math.round(m.hpPercent)}%`;
     $("hp-fill").style.width = `${m.hpPercent.toFixed(1)}%`;
@@ -887,10 +934,12 @@
     $("wakeup-icon").textContent = cfg.icon;
     $("wakeup-title").textContent = cfg.title;
     let dynamicDesc = cfg.desc;
-    if (m.remaining > 0 && m.avgDailyBurn > 0 && m.runwayDays < m.cycle.daysUntilPayday) {
-      dynamicDesc = `Bạn còn ${m.cycle.daysUntilPayday} ngày mới có lương, nhưng với tốc độ đốt ${formatVND(m.avgDailyBurn)}/ngày hiện tại, ví bạn chỉ trụ nổi ${Math.floor(m.runwayDays)} ngày nữa thôi!`;
-    } else if (m.remaining <= 0) {
+    if (m.remaining <= 0) {
       dynamicDesc = `Bạn đang âm ${formatVND(Math.abs(m.remaining))} và còn tận ${m.cycle.daysUntilPayday} ngày nữa mới có lương. Hãy khóa ví ngay!`;
+    } else if (m.freeAfterFixed < 0) {
+      dynamicDesc = `Cảnh báo: Ví bạn còn ${formatVND(m.remaining)} nhưng vẫn còn ${formatVND(m.unpaidFixedTotal)} tiền cố định chưa đóng. Bạn đang tiêu lẹm ${formatVND(Math.abs(m.freeAfterFixed))} vào tiền cố định!`;
+    } else if (m.avgDailyBurn > 0 && m.runwayDays < m.cycle.daysUntilPayday) {
+      dynamicDesc = `Bạn còn ${m.cycle.daysUntilPayday} ngày mới có lương, nhưng với tốc độ đốt ${formatVND(m.avgDailyBurn)}/ngày hiện tại, ví bạn chỉ trụ nổi ${Math.floor(m.runwayDays)} ngày nữa thôi!`;
     }
     $("wakeup-desc").textContent = dynamicDesc;
 
@@ -943,6 +992,7 @@
 
     // Render 2 tabs
     renderQuickPresets();
+    renderFixedChecklist(m);
     renderNeedWant(m);
     renderCategoryBreakdown(m);
     renderExpenseList();
@@ -1223,6 +1273,55 @@
     }
   }
 
+  function renderFixedChecklist(m) {
+    const container = $("fixed-checklist");
+    const summaryEl = $("fixed-checklist-summary");
+    if (!container) return;
+
+    const items = m.fixedPlanStatus || [];
+    if (items.length === 0) {
+      if (summaryEl) summaryEl.textContent = "Chưa có khoản nào";
+      container.innerHTML = `<div class="panel-hint" style="text-align:center; padding:10px 4px;">Chưa có kế hoạch chi phí cố định. Bấm <strong>⚙️ Sửa plan</strong> để thêm tiền nhà, điện nước...</div>`;
+      return;
+    }
+
+    if (summaryEl) {
+      summaryEl.textContent = `Đã đóng ${m.paidFixedCount}/${items.length} • Còn dự trù ${formatVND(m.unpaidFixedTotal)}`;
+    }
+
+    container.innerHTML = items
+      .map(({ fx, isPaid, paidExp, plannedAmount }) => {
+        const cat = CATEGORIES[fx.category] || CATEGORIES.bills;
+        if (isPaid) {
+          return `
+            <div class="fx-check-row is-paid">
+              <div class="fx-check-left">
+                <span class="fx-check-icon">${cat.icon}</span>
+                <div class="fx-check-info">
+                  <div class="fx-check-name">${escapeHTML(fx.name)}</div>
+                  <div class="fx-check-meta">✓ Đã đóng • ${formatVND(paidExp.amount)}</div>
+                </div>
+              </div>
+              <button type="button" class="fx-undo-btn" data-unpay-fx="${paidExp.id}" title="Hoàn tác về chưa đóng">Hoàn tác</button>
+            </div>
+          `;
+        }
+        return `
+          <div class="fx-check-row">
+            <div class="fx-check-left">
+              <span class="fx-check-icon">${cat.icon}</span>
+              <div class="fx-check-info">
+                <div class="fx-check-name">${escapeHTML(fx.name)}</div>
+                <div class="fx-check-meta">${cat.label} • <strong class="mono">${formatVND(plannedAmount)}</strong></div>
+              </div>
+            </div>
+            <button type="button" class="fx-pay-btn" data-pay-fx="${fx.id}" title="Đánh dấu đã đóng và trừ tiền thật khỏi ví">✅ Đã đóng</button>
+          </div>
+        `;
+      })
+      .join("");
+  }
+
   function renderCategoryBreakdown(m) {
     const container = $("category-breakdown");
     const keys = new Set([
@@ -1273,7 +1372,7 @@
 
         const fixedAmt = m.categoryFixedSpent?.[catKey] || 0;
         const fixedNoteHtml = fixedAmt > 0
-          ? `<span class="cat-fixed-note">(gồm ${formatShortVND(fixedAmt)} cố định)</span>`
+          ? `<span class="cat-fixed-note">(gồm ${formatShortVND(fixedAmt)} dự trù chưa đóng)</span>`
           : "";
 
         return `
@@ -1891,7 +1990,14 @@
     const fix = getFixedTotal(draftFixedItems);
     const sav = parseVND($("set-savings").value);
     const inv = parseVND($("set-invest").value);
-    $("set-spendable-preview").textContent = formatVND(Math.max(0, inc - fix - sav - inv));
+    const walletPool = Math.max(0, inc - sav - inv);
+    const freePool = walletPool - fix;
+    $("set-spendable-preview").textContent = formatVND(walletPool);
+    if ($("set-free-after-fixed-note")) {
+      $("set-free-after-fixed-note").textContent = fix > 0
+        ? `(Trong đó dự trù cố định ${formatVND(fix)} → Rảnh tay tiêu vặt: ${formatVND(Math.max(0, freePool))})`
+        : `(Chưa có khoản chi phí cố định dự trù)`;
+    }
   }
 
   function openSettings() {
@@ -2090,6 +2196,44 @@
       draftFixedItems = draftFixedItems.filter((item) => item.id !== del.dataset.delFx);
       renderDraftFixedItems();
     });
+
+    // Fixed items checklist on main dashboard (Mark Paid / Undo)
+    if ($("btn-edit-fixed-plan")) {
+      $("btn-edit-fixed-plan").addEventListener("click", openSettings);
+    }
+    if ($("fixed-checklist")) {
+      $("fixed-checklist").addEventListener("click", (e) => {
+        const payBtn = e.target.closest("[data-pay-fx]");
+        if (payBtn) {
+          const fx = (state.fixedItems || []).find((item) => item.id === payBtn.dataset.payFx);
+          if (!fx) return;
+          const cycle = getPayCycleInfo(state.settings.payday);
+          const paidId = `fxpaid_${fx.id}_${cycle.startISO}`;
+          if (state.expenses.some((exp) => exp.id === paidId)) return;
+          state.expenses.unshift({
+            id: paidId,
+            title: `${fx.name} (Cố định)`,
+            amount: Number(fx.amount) || 0,
+            category: fx.category || "bills",
+            need: "need",
+            date: todayISO(),
+          });
+          saveState();
+          playSound("saved");
+          renderAll(true);
+          showToast(`✅ Đã đóng "${fx.name}" (${formatVND(fx.amount)}) và trừ vào ví!`);
+          return;
+        }
+        const unpayBtn = e.target.closest("[data-unpay-fx]");
+        if (unpayBtn) {
+          const expId = unpayBtn.dataset.unpayFx;
+          state.expenses = state.expenses.filter((exp) => exp.id !== expId);
+          saveState();
+          renderAll(false);
+          showToast("↩️ Đã hoàn tác khoản cố định về trạng thái Chưa đóng.");
+        }
+      });
+    }
 
     // Voice input button
     $("btn-voice-input").addEventListener("click", toggleVoiceInput);

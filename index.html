@@ -130,9 +130,10 @@
             <div class="label-muted">TIỀN KHẢ DỤNG THỰC TẾ CÒN LẠI</div>
             <div class="balance-amount mono" id="remaining-balance">0 ₫</div>
             <div class="balance-sub" id="balance-sub">
-              Trên tổng <strong id="spendable-total" class="mono">0 ₫</strong> được phép tiêu tháng này
+              Trên tổng <strong id="spendable-total" class="mono">0 ₫</strong> trong ví tháng này
               <span class="tooltip-hint" id="locked-summary"></span>
             </div>
+            <div id="fixed-reserve-bar" class="fixed-reserve-bar hidden"></div>
 
             <!-- Thanh Máu Ví (Wallet HP Bar) -->
             <div class="hp-bar-section">
@@ -370,8 +371,20 @@
             </section>
           </div>
 
-          <!-- CỘT PHẢI: HẠN MỨC DANH MỤC, PHÂN TÍCH & MÔ PHỎNG -->
+          <!-- CỘT PHẢI: KẾ HOẠCH CỐ ĐỊNH, HẠN MỨC DANH MỤC & PHÂN TÍCH -->
           <div class="col-side">
+            <!-- CHECKLIST KẾ HOẠCH CHI PHÍ CỐ ĐỊNH THÁNG NÀY -->
+            <section class="panel">
+              <div class="panel-header">
+                <div>
+                  <h2>📌 Kế Hoạch Cố Định</h2>
+                  <div id="fixed-checklist-summary" class="panel-sub-meta">Đã đóng 0/0</div>
+                </div>
+                <button type="button" id="btn-edit-fixed-plan" class="ghost-btn">⚙️ Sửa plan</button>
+              </div>
+              <div id="fixed-checklist" class="fixed-checklist"></div>
+            </section>
+
             <!-- HẠN MỨC TỪNG DANH MỤC (TÍNH NĂNG 1) -->
             <section class="panel">
               <div class="panel-header">
@@ -652,8 +665,11 @@
         </div>
 
         <div class="spendable-preview-box">
-          <span>👉 Ngân sách thực sự ĐƯỢC PHÉP TIÊU:</span>
-          <strong id="set-spendable-preview" class="mono">5.500.000 ₫</strong>
+          <div>
+            <span>👉 Tổng tiền trên Ví tháng này (chưa trừ cố định):</span>
+            <div id="set-free-after-fixed-note" style="font-size:0.75rem; color:var(--text-dim); margin-top:2px;"></div>
+          </div>
+          <strong id="set-spendable-preview" class="mono">9.000.000 ₫</strong>
         </div>
 
         <div class="form-row-3">
