@@ -133,6 +133,7 @@
               Trên tổng <strong id="spendable-total" class="mono">0 ₫</strong> trong ví tháng này
               <span class="tooltip-hint" id="locked-summary"></span>
             </div>
+            <div id="rollover-badge-bar" class="rollover-badge-bar hidden"></div>
             <div id="fixed-reserve-bar" class="fixed-reserve-bar hidden"></div>
 
             <!-- Thanh Máu Ví (Wallet HP Bar) -->
@@ -684,6 +685,21 @@
           <div class="form-group">
             <label for="set-meal-price">Giá 1 bữa cơm</label>
             <input type="text" id="set-meal-price" inputmode="numeric" required placeholder="35.000" />
+          </div>
+        </div>
+
+        <div class="fixed-costs-box" style="padding:10px 12px;">
+          <div class="fixed-costs-header">
+            <span>🎁 Cộng Dồn Tiền Dư Tháng Trước</span>
+            <label class="checkbox-label" style="font-size:0.78rem;">
+              <input type="checkbox" id="set-rollover-enabled" checked />
+              <span>Tự cộng sang tháng sau</span>
+            </label>
+          </div>
+          <div id="set-rollover-auto-hint" style="font-size:0.76rem; color:#86efac; margin-top:4px;"></div>
+          <div class="form-group" style="margin-top:8px; margin-bottom:0;">
+            <label for="set-manual-rollover" style="font-size:0.75rem; color:var(--text-dim);">Nhập tay số dư tháng trước (để trống = tự tính từ Nhật ký tháng trước)</label>
+            <input type="text" id="set-manual-rollover" inputmode="numeric" placeholder="Để trống để tự động tính..." />
           </div>
         </div>
 

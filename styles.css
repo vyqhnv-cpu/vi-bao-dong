@@ -1467,6 +1467,56 @@ html[data-alert-level="dead"] .submit-btn {
   border-color: rgba(96, 165, 250, 0.55);
 }
 
+/* Rollover Surplus Callout on Hero */
+.rollover-badge-bar {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.13);
+  border: 1px solid rgba(52, 211, 153, 0.38);
+  color: #a7f3d0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.rollover-badge-bar.is-muted {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: var(--text-dim);
+}
+.rollover-left {
+  min-width: 0;
+}
+.rollover-title {
+  font-weight: 600;
+}
+.rollover-sub {
+  font-size: 0.74rem;
+  color: rgba(209, 250, 229, 0.82);
+  margin-top: 2px;
+}
+.rollover-sub span {
+  opacity: 0.82;
+}
+.rollover-edit-btn {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.14);
+  color: #d1fae5;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.rollover-edit-btn:hover {
+  background: rgba(16, 185, 129, 0.28);
+  color: #ffffff;
+}
+
 /* Fixed Reserve Callout on Hero */
 .fixed-reserve-bar {
   margin-top: 8px;

@@ -440,13 +440,16 @@
 
     let cycleStart;
     let nextPayday;
+    let prevCycleStart;
 
     if (today.getDate() >= p) {
       cycleStart = new Date(today.getFullYear(), today.getMonth(), p);
       nextPayday = new Date(today.getFullYear(), today.getMonth() + 1, p);
+      prevCycleStart = new Date(today.getFullYear(), today.getMonth() - 1, p);
     } else {
       cycleStart = new Date(today.getFullYear(), today.getMonth() - 1, p);
       nextPayday = new Date(today.getFullYear(), today.getMonth(), p);
+      prevCycleStart = new Date(today.getFullYear(), today.getMonth() - 2, p);
     }
 
     const msPerDay = 86400000;
@@ -455,8 +458,11 @@
     const totalCycleDays = Math.max(1, Math.round((nextPayday - cycleStart) / msPerDay));
 
     const startISO = `${cycleStart.getFullYear()}-${String(cycleStart.getMonth() + 1).padStart(2, "0")}-${String(cycleStart.getDate()).padStart(2, "0")}`;
+    const prevStartISO = `${prevCycleStart.getFullYear()}-${String(prevCycleStart.getMonth() + 1).padStart(2, "0")}-${String(prevCycleStart.getDate()).padStart(2, "0")}`;
+    const prevMonthLabel = `${String(prevCycleStart.getMonth() + 1).padStart(2, "0")}/${prevCycleStart.getFullYear()}`;
+    const currentMonthLabel = `${String(cycleStart.getMonth() + 1).padStart(2, "0")}/${cycleStart.getFullYear()}`;
 
-    return { startISO, daysUntilPayday, daysElapsed, totalCycleDays };
+    return { startISO, prevStartISO, prevMonthLabel, currentMonthLabel, daysUntilPayday, daysElapsed, totalCycleDays };
   }
 
   // =========================================================
@@ -557,6 +563,8 @@
         mealPrice: 35000,
         soundEnabled: true,
         syncedConsumableCost: 0,
+        rolloverEnabled: true,
+        manualRollover: null,
       },
       fixedItems: [
         { id: "fx_1", name: "Tiền nhà / Phòng trọ", amount: 3500000, category: "housing" },
@@ -687,8 +695,22 @@
     const fixedTotal = getFixedTotal();
     s.fixedCosts = fixedTotal;
     // Wallet starts from real disposable pool (Income - Locked Savings - Locked Invest)
-    // Fixed costs are tracked as a Plan and only deducted when actually paid!
-    const spendableBudget = Math.max(0, s.income - s.lockedSavings - (s.lockedInvest || 0));
+    // Plus any unspent surplus carried over from the previous pay cycle!
+    const baseMonthlyBudget = Math.max(0, s.income - s.lockedSavings - (s.lockedInvest || 0));
+
+    // Calculate previous pay cycle spending & surplus (Rollover)
+    const prevCycleExpenses = state.expenses.filter((e) => e.date >= cycle.prevStartISO && e.date < cycle.startISO);
+    const prevSpent = prevCycleExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const hasPrevCycleData = prevCycleExpenses.length > 0;
+    const autoRollover = hasPrevCycleData ? Math.max(0, baseMonthlyBudget - prevSpent) : 0;
+    const rolloverEnabled = s.rolloverEnabled !== false;
+    const hasManualRollover = s.manualRollover !== null && s.manualRollover !== undefined && s.manualRollover !== "";
+    const rolloverAmount = rolloverEnabled
+      ? (hasManualRollover ? Math.max(0, Number(s.manualRollover) || 0) : autoRollover)
+      : 0;
+    const rolloverSource = !rolloverEnabled ? "off" : (hasManualRollover ? "manual" : (hasPrevCycleData ? "auto" : "none"));
+
+    const spendableBudget = baseMonthlyBudget + rolloverAmount;
 
     const cycleExpenses = state.expenses.filter((e) => e.date >= cycle.startISO);
     const totalSpent = cycleExpenses.reduce((sum, e) => sum + e.amount, 0) + extraExpenseAmount;
@@ -764,6 +786,13 @@
 
     return {
       cycle,
+      baseMonthlyBudget,
+      prevSpent,
+      hasPrevCycleData,
+      autoRollover,
+      rolloverEnabled,
+      rolloverAmount,
+      rolloverSource,
       spendableBudget,
       cycleExpenses,
       totalSpent,
@@ -905,6 +934,34 @@
     $("locked-summary").textContent = lockedSaveInv > 0
       ? `(Đã tách riêng ${formatVND(lockedSaveInv)} tiết kiệm & đầu tư)`
       : `(Bao gồm cả tiền dự trù chi phí cố định)`;
+
+    const rolloverBar = $("rollover-badge-bar");
+    if (rolloverBar) {
+      if (m.rolloverAmount > 0) {
+        rolloverBar.classList.remove("hidden", "is-muted");
+        const sourceDetail = m.rolloverSource === "manual"
+          ? `Tháng ${m.cycle.currentMonthLabel}: <strong class="mono">${formatVND(m.baseMonthlyBudget)}</strong> + Dư nhập tay: <strong class="mono">${formatVND(m.rolloverAmount)}</strong>`
+          : `Tháng ${m.cycle.currentMonthLabel}: <strong class="mono">${formatVND(m.baseMonthlyBudget)}</strong> + Dư tháng ${m.cycle.prevMonthLabel}: <strong class="mono">${formatVND(m.rolloverAmount)}</strong> <span>(kỳ trước đã tiêu ${formatVND(m.prevSpent)})</span>`;
+        rolloverBar.innerHTML = `
+          <div class="rollover-left">
+            <div class="rollover-title">🎁 Tiền dư tháng ${m.cycle.prevMonthLabel} cộng sang: <strong class="mono">+${formatVND(m.rolloverAmount)}</strong></div>
+            <div class="rollover-sub">${sourceDetail}</div>
+          </div>
+          <button type="button" class="rollover-edit-btn" data-open-rollover-settings>⚙️ Chỉnh</button>
+        `;
+      } else if (m.hasPrevCycleData && m.rolloverEnabled) {
+        rolloverBar.classList.remove("hidden");
+        rolloverBar.classList.add("is-muted");
+        rolloverBar.innerHTML = `
+          <div class="rollover-left">
+            <div class="rollover-title">📅 Tháng ${m.cycle.prevMonthLabel} không còn dư cộng sang (đã tiêu <strong class="mono">${formatVND(m.prevSpent)}</strong>)</div>
+          </div>
+          <button type="button" class="rollover-edit-btn" data-open-rollover-settings>⚙️ Chỉnh</button>
+        `;
+      } else {
+        rolloverBar.classList.add("hidden");
+      }
+    }
 
     const reserveBar = $("fixed-reserve-bar");
     if (reserveBar) {
@@ -1989,13 +2046,30 @@
     const fix = getFixedTotal(draftFixedItems);
     const sav = parseVND($("set-savings").value);
     const inv = parseVND($("set-invest").value);
-    const walletPool = Math.max(0, inc - sav - inv);
+    const baseWallet = Math.max(0, inc - sav - inv);
+
+    const cycle = getPayCycleInfo(parseInt($("set-payday")?.value, 10) || state.settings.payday);
+    const prevExps = state.expenses.filter((e) => e.date >= cycle.prevStartISO && e.date < cycle.startISO);
+    const prevSpent = prevExps.reduce((sum, e) => sum + e.amount, 0);
+    const autoRoll = prevExps.length > 0 ? Math.max(0, baseWallet - prevSpent) : 0;
+    const rollOn = $("set-rollover-enabled") ? $("set-rollover-enabled").checked : true;
+    const rawManual = $("set-manual-rollover") ? $("set-manual-rollover").value.trim() : "";
+    const rollVal = rollOn ? (rawManual !== "" ? parseVND(rawManual) : autoRoll) : 0;
+
+    if ($("set-rollover-auto-hint")) {
+      $("set-rollover-auto-hint").textContent = prevExps.length > 0
+        ? `Tự tính từ tháng ${cycle.prevMonthLabel}: +${formatVND(autoRoll)} (đã tiêu ${formatVND(prevSpent)})`
+        : `Chưa có dữ liệu chi tiêu tháng ${cycle.prevMonthLabel} (tự tính: 0 ₫)`;
+    }
+
+    const walletPool = baseWallet + rollVal;
     const freePool = walletPool - fix;
     $("set-spendable-preview").textContent = formatVND(walletPool);
     if ($("set-free-after-fixed-note")) {
+      const rollText = rollVal > 0 ? `Gồm +${formatVND(rollVal)} dư tháng trước • ` : "";
       $("set-free-after-fixed-note").textContent = fix > 0
-        ? `(Trong đó dự trù cố định ${formatVND(fix)} → Rảnh tay tiêu vặt: ${formatVND(Math.max(0, freePool))})`
-        : `(Chưa có khoản chi phí cố định dự trù)`;
+        ? `(${rollText}Dự trù cố định ${formatVND(fix)} → Rảnh tay tiêu vặt: ${formatVND(Math.max(0, freePool))})`
+        : (rollVal > 0 ? `(Gồm +${formatVND(rollVal)} dư tháng trước cộng sang)` : `(Chưa có khoản chi phí cố định dự trù)`);
     }
   }
 
@@ -2008,6 +2082,11 @@
     $("set-payday").value = s.payday;
     $("set-hourly").value = formatPlainNumber(s.hourlyWage);
     $("set-meal-price").value = formatPlainNumber(s.mealPrice);
+    if ($("set-rollover-enabled")) $("set-rollover-enabled").checked = s.rolloverEnabled !== false;
+    if ($("set-manual-rollover")) {
+      const hasManual = s.manualRollover !== null && s.manualRollover !== undefined && s.manualRollover !== "";
+      $("set-manual-rollover").value = hasManual ? formatPlainNumber(s.manualRollover) : "";
+    }
     resetFixedEditor();
     if ($("set-lock-enabled")) $("set-lock-enabled").checked = Boolean(lockConfig.enabled);
     renderDraftFixedItems();
@@ -2134,9 +2213,20 @@
 
     // Money formatters
     attachMoneyFormatter($("exp-amount"), updatePainPreview);
-    ["set-income", "set-savings", "set-invest", "set-hourly", "set-meal-price"].forEach((id) => {
+    ["set-income", "set-savings", "set-invest", "set-hourly", "set-meal-price", "set-manual-rollover"].forEach((id) => {
       attachMoneyFormatter($(id), updateSettingsPreview);
     });
+    if ($("set-rollover-enabled")) {
+      $("set-rollover-enabled").addEventListener("change", updateSettingsPreview);
+    }
+    if ($("set-payday")) {
+      $("set-payday").addEventListener("input", updateSettingsPreview);
+    }
+    if ($("rollover-badge-bar")) {
+      $("rollover-badge-bar").addEventListener("click", (e) => {
+        if (e.target.closest("[data-open-rollover-settings]")) openSettings();
+      });
+    }
     attachMoneyFormatter($("fx-new-amount"));
     attachMoneyFormatter($("cons-price"), updateConsumablePreview);
     attachMoneyFormatter($("restock-price"));
@@ -2551,6 +2641,13 @@
       state.settings.payday = Math.min(31, Math.max(1, parseInt($("set-payday").value, 10) || 1));
       state.settings.hourlyWage = Math.max(1000, parseVND($("set-hourly").value));
       state.settings.mealPrice = Math.max(1000, parseVND($("set-meal-price").value));
+      if ($("set-rollover-enabled")) {
+        state.settings.rolloverEnabled = $("set-rollover-enabled").checked;
+      }
+      if ($("set-manual-rollover")) {
+        const rawManual = $("set-manual-rollover").value.trim();
+        state.settings.manualRollover = rawManual !== "" ? parseVND(rawManual) : null;
+      }
       if ($("set-lock-enabled")) {
         lockConfig.enabled = $("set-lock-enabled").checked;
         saveLockConfig(lockConfig);

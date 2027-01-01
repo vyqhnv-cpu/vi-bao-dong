@@ -65,7 +65,8 @@ function readAllState() {
       try { fixedItems = JSON.parse(String(rawVal || "[]")); } catch (err) { fixedItems = null; }
     }
     else if (k === "updatedAt") updatedAt = String(rawVal || "");
-    else if (k === "soundEnabled") settings[k] = String(rawVal) !== "false";
+    else if (k === "soundEnabled" || k === "rolloverEnabled") settings[k] = String(rawVal) !== "false";
+    else if (k === "manualRollover") settings[k] = rawVal === "" || rawVal === null || rawVal === undefined ? null : Number(rawVal);
     else settings[k] = Number(rawVal) || 0;
   }
 
@@ -215,6 +216,8 @@ function writeAllState(state) {
       ["hourlyWage", Number(s.hourlyWage) || 65000],
       ["mealPrice", Number(s.mealPrice) || 35000],
       ["soundEnabled", String(s.soundEnabled !== false)],
+      ["rolloverEnabled", String(s.rolloverEnabled !== false)],
+      ["manualRollover", s.manualRollover === null || s.manualRollover === undefined ? "" : Number(s.manualRollover)],
       ["syncedConsumableCost", Number(s.syncedConsumableCost) || 0],
       ["impulseSavedTotal", Number(state.impulseSavedTotal) || 0],
       ["impulseSavedCount", Number(state.impulseSavedCount) || 0],
