@@ -1,4 +1,4 @@
-const CACHE_NAME = "vi-bao-dong-pwa-v11";
+const CACHE_NAME = "vi-bao-dong-pwa-v12";
 const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json", "./icon.svg"];
 
 self.addEventListener("install", (event) => {
