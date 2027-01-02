@@ -299,11 +299,13 @@
   };
 
   const CONSUMABLE_PRESETS = {
-    shampoo:    { name: "Dầu gội 180ml",         price: 145000, volume: 180,  unit: "ml",  perUse: 6,   freqPerWeek: 3 },
-    bodywash:   { name: "Sữa tắm 500ml",         price: 135000, volume: 500,  unit: "ml",  perUse: 8,   freqPerWeek: 7 },
-    cleanser:   { name: "Sữa rửa mặt 100ml",     price: 160000, volume: 100,  unit: "ml",  perUse: 1.5, freqPerWeek: 14 },
-    toothpaste: { name: "Kem đánh răng 150g",    price: 45000,  volume: 150,  unit: "g",   perUse: 1.5, freqPerWeek: 14 },
-    detergent:  { name: "Nước giặt 2000ml",      price: 165000, volume: 2000, unit: "ml",  perUse: 50,  freqPerWeek: 3 },
+    pads_day:   { name: "BVS Ban ngày (20 miếng)", price: 45000,  volume: 20,   unit: "miếng", mode: "counter" },
+    pads_night: { name: "BVS Ban đêm (8 miếng)",   price: 35000,  volume: 8,    unit: "miếng", mode: "counter" },
+    shampoo:    { name: "Dầu gội 180ml",           price: 145000, volume: 180,  unit: "ml",    perUse: 6,   freqPerWeek: 3,  mode: "auto" },
+    bodywash:   { name: "Sữa tắm 500ml",           price: 135000, volume: 500,  unit: "ml",    perUse: 8,   freqPerWeek: 7,  mode: "auto" },
+    cleanser:   { name: "Sữa rửa mặt 100ml",       price: 160000, volume: 100,  unit: "ml",    perUse: 1.5, freqPerWeek: 14, mode: "auto" },
+    toothpaste: { name: "Kem đánh răng 150g",      price: 45000,  volume: 150,  unit: "g",     perUse: 1.5, freqPerWeek: 14, mode: "auto" },
+    detergent:  { name: "Nước giặt 2000ml",        price: 165000, volume: 2000, unit: "ml",    perUse: 50,  freqPerWeek: 3,  mode: "auto" },
   };
 
   const ALERT_CONFIG = {
@@ -819,22 +821,85 @@
   // =========================================================
   // CONSUMABLES CALCULATION ENGINE
   // =========================================================
+  function isCounterConsumable(item) {
+    return Number(item.freqPerWeek) === -1;
+  }
+
+  function getCounterRemaining(item) {
+    const raw = Number(item.perUse);
+    if (raw < 0) return Math.max(0, Math.round(-raw - 1));
+    return Math.max(0, Math.round(Number(item.volume) || 0));
+  }
+
+  function encodeCounterRemaining(rem) {
+    return -(Math.max(0, Math.round(rem)) + 1);
+  }
+
   function calcConsumableStats(item) {
-    const usesTotal = item.perUse > 0 ? item.volume / item.perUse : 1;
-    const formulaDays = item.freqPerWeek > 0 ? Math.max(1, Math.round((usesTotal / item.freqPerWeek) * 7)) : 30;
     const hasLearned = Array.isArray(item.historyDays) && item.historyDays.length > 0;
     const learnedAvg = hasLearned
       ? Math.max(1, Math.round(item.historyDays.reduce((a, b) => a + b, 0) / item.historyDays.length))
       : null;
-
-    const expectedDays = learnedAvg || formulaDays;
     const elapsedDays = Math.max(0, diffDaysISO(item.startDate, todayISO()));
+
+    if (isCounterConsumable(item)) {
+      const volume = Math.max(1, Number(item.volume) || 1);
+      const remainingStock = Math.min(volume, getCounterRemaining(item));
+      const usedStock = Math.max(0, volume - remainingStock);
+      const pctRemaining = Math.max(0, Math.min(100, Math.round((remainingStock / volume) * 100)));
+      const lowThreshold = Math.max(3, Math.ceil(volume * 0.2));
+      const isEmpty = remainingStock <= 0;
+      const isLow = !isEmpty && remainingStock <= lowThreshold;
+
+      let expectedDays = learnedAvg || null;
+      let remainingDays = isEmpty ? 0 : 999;
+      let monthlyCost = 0;
+
+      if (hasLearned) {
+        monthlyCost = Math.round((item.price / learnedAvg) * 30);
+        if (usedStock > 0 && elapsedDays >= 1) {
+          const rate = usedStock / elapsedDays;
+          remainingDays = Math.max(0, Math.round(remainingStock / rate));
+        } else {
+          remainingDays = Math.max(0, learnedAvg - elapsedDays);
+        }
+      } else if (usedStock > 0 && elapsedDays >= 1) {
+        const rate = usedStock / elapsedDays;
+        expectedDays = Math.max(1, Math.round(volume / rate));
+        remainingDays = Math.max(0, Math.round(remainingStock / rate));
+        monthlyCost = Math.round((item.price / expectedDays) * 30);
+      }
+
+      return {
+        isCounter: true,
+        remainingStock,
+        usedStock,
+        lowThreshold,
+        usesTotal: volume,
+        formulaDays: expectedDays || 30,
+        learnedAvg,
+        hasLearned,
+        expectedDays: expectedDays || 0,
+        elapsedDays,
+        remainingDays,
+        pctRemaining,
+        endDateISO: expectedDays ? addDaysISO(todayISO(), remainingDays) : "",
+        monthlyCost,
+        isLow,
+        isEmpty,
+      };
+    }
+
+    const usesTotal = item.perUse > 0 ? item.volume / item.perUse : 1;
+    const formulaDays = item.freqPerWeek > 0 ? Math.max(1, Math.round((usesTotal / item.freqPerWeek) * 7)) : 30;
+    const expectedDays = learnedAvg || formulaDays;
     const remainingDays = expectedDays - elapsedDays;
     const pctRemaining = Math.max(0, Math.min(100, Math.round((remainingDays / expectedDays) * 100)));
     const endDateISO = addDaysISO(item.startDate, expectedDays);
     const monthlyCost = Math.round((item.price / expectedDays) * 30);
 
     return {
+      isCounter: false,
       usesTotal: Math.round(usesTotal),
       formulaDays,
       learnedAvg,
@@ -1541,13 +1606,79 @@
       return;
     }
 
-    // Sort: soonest to run out first
-    enriched.sort((a, b) => a.stats.remainingDays - b.stats.remainingDays);
+    // Sort: empty/low first, then soonest to run out
+    enriched.sort((a, b) => {
+      const rankA = a.stats.isEmpty ? 0 : (a.stats.isLow ? 1 : 2);
+      const rankB = b.stats.isEmpty ? 0 : (b.stats.isLow ? 1 : 2);
+      if (rankA !== rankB) return rankA - rankB;
+      return a.stats.remainingDays - b.stats.remainingDays;
+    });
 
     listEl.innerHTML = enriched
       .map(({ item, stats }) => {
         const cardClass = stats.isEmpty ? "consumable-empty" : (stats.isLow ? "consumable-low" : "");
         const barColor = stats.isEmpty ? "#ef4444" : (stats.isLow ? "#f59e0b" : "var(--accent)");
+
+        if (stats.isCounter) {
+          let stockText = "";
+          if (stats.isEmpty) {
+            stockText = `🚨 Đã hết sạch (0 / ${item.volume} ${item.unit}) — Mua gói mới nhé!`;
+          } else if (stats.isLow) {
+            stockText = `🔔 Sắp hết! Chỉ còn ${stats.remainingStock} / ${item.volume} ${item.unit}`;
+          } else {
+            stockText = `Còn ${stats.remainingStock} / ${item.volume} ${item.unit} (đã dùng ${stats.usedStock})`;
+          }
+
+          const monthlyPill = stats.monthlyCost > 0
+            ? `${formatShortVND(stats.monthlyCost)}/tháng`
+            : `Đang đo...`;
+
+          let footerNote = "";
+          if (stats.hasLearned) {
+            footerNote = `<span class="cons-learned">🧠 Đã học thực tế: TB ${stats.learnedAvg} ngày/gói (${item.historyDays.length} lần)</span>`;
+          } else if (stats.usedStock > 0 && stats.elapsedDays >= 1) {
+            footerNote = `<span class="cons-meta">Đang đo: dùng ${stats.usedStock} ${item.unit} trong ${stats.elapsedDays} ngày → ước tính ~${stats.expectedDays} ngày/gói</span>`;
+          } else {
+            footerNote = `<span class="cons-meta">Mở dùng từ ${formatDateVN(item.startDate)} • Bấm −1 mỗi lần xài</span>`;
+          }
+
+          return `
+            <div class="consumable-card ${cardClass}">
+              <div class="cons-header">
+                <div>
+                  <div class="cons-name">${escapeHTML(item.name)}</div>
+                  <div class="cons-meta">${formatVND(item.price)} • ${item.volume} ${item.unit} • 🔢 Đếm tồn thực tế</div>
+                </div>
+                <span class="cons-monthly-pill mono">${monthlyPill}</span>
+              </div>
+
+              <div>
+                <div class="cons-bar-meta">
+                  <span>${stockText}</span>
+                  <strong class="mono">${stats.pctRemaining}%</strong>
+                </div>
+                <div class="mini-progress" style="height:8px">
+                  <div class="mini-progress-fill" style="width:${stats.pctRemaining}%; background:${barColor}"></div>
+                </div>
+              </div>
+
+              <div class="cons-counter-bar">
+                <button type="button" class="cons-dec-btn" data-cons-dec="${item.id}" ${stats.remainingStock <= 0 ? "disabled" : ""}>− 1 ${escapeHTML(item.unit)}</button>
+                <button type="button" class="cons-adj-btn" data-cons-inc="${item.id}" title="Hoàn tác +1" ${stats.remainingStock >= item.volume ? "disabled" : ""}>+1</button>
+                <button type="button" class="cons-adj-btn" data-cons-set="${item.id}" title="Nhập nhanh số còn lại">✏️ Sửa còn lại</button>
+              </div>
+
+              <div class="cons-footer">
+                ${footerNote}
+                <div style="display:flex; gap:6px; align-items:center;">
+                  <button type="button" class="ghost-btn" data-restock-id="${item.id}">✅ Đã hết / Mua lại</button>
+                  <button type="button" class="delete-btn" data-del-cons="${item.id}" title="Xóa món này">✕</button>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
         let countdownText = "";
         if (stats.isEmpty) {
           countdownText = `🚨 Quá hạn ${Math.abs(stats.remainingDays)} ngày — Cần mua ngay!`;
@@ -1594,13 +1725,37 @@
       .join("");
   }
 
+  function getSelectedConsMode() {
+    const checked = document.querySelector('input[name="cons-mode"]:checked');
+    return checked ? checked.value : "auto";
+  }
+
+  function updateConsModeUI() {
+    const isCounter = getSelectedConsMode() === "counter";
+    document.querySelectorAll(".cons-auto-only").forEach((el) => {
+      el.classList.toggle("hidden", isCounter);
+    });
+    if ($("cons-counter-tip")) {
+      $("cons-counter-tip").classList.toggle("hidden", !isCounter);
+    }
+    if (isCounter && $("cons-preview")) {
+      $("cons-preview").classList.add("hidden");
+    } else {
+      updateConsumablePreview();
+    }
+  }
+
   function updateConsumablePreview() {
+    const box = $("cons-preview");
+    if (getSelectedConsMode() === "counter") {
+      box.classList.add("hidden");
+      return;
+    }
     const price = parseVND($("cons-price").value);
     const volume = parseFloat($("cons-volume").value) || 0;
     const perUse = parseFloat($("cons-per-use").value) || 0;
     const freq = parseFloat($("cons-freq-week").value) || 0;
     const startDate = $("cons-start-date").value || todayISO();
-    const box = $("cons-preview");
 
     if (volume <= 0 || perUse <= 0 || freq <= 0) {
       box.classList.add("hidden");
@@ -2697,17 +2852,27 @@
     });
 
     // Consumables Tab Events
+    document.querySelectorAll('input[name="cons-mode"]').forEach((r) => {
+      r.addEventListener("change", updateConsModeUI);
+    });
+
     $("consumable-presets").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-preset]");
       if (!btn) return;
       const p = CONSUMABLE_PRESETS[btn.dataset.preset];
       if (!p) return;
+      const targetMode = p.mode === "counter" ? "counter" : "auto";
+      const modeRadio = document.querySelector(`input[name="cons-mode"][value="${targetMode}"]`);
+      if (modeRadio) modeRadio.checked = true;
+      updateConsModeUI();
       $("cons-name").value = p.name;
       $("cons-price").value = formatPlainNumber(p.price);
       $("cons-volume").value = p.volume;
       $("cons-unit").value = p.unit;
-      $("cons-per-use").value = p.perUse;
-      $("cons-freq-week").value = p.freqPerWeek;
+      if (targetMode === "auto") {
+        $("cons-per-use").value = p.perUse;
+        $("cons-freq-week").value = p.freqPerWeek;
+      }
       $("cons-start-date").value = todayISO();
       updateConsumablePreview();
     });
@@ -2718,18 +2883,30 @@
 
     $("consumable-form").addEventListener("submit", (e) => {
       e.preventDefault();
+      const mode = getSelectedConsMode();
       const name = $("cons-name").value.trim();
       const price = parseVND($("cons-price").value);
       const volume = parseFloat($("cons-volume").value) || 0;
       const unit = $("cons-unit").value;
-      const perUse = parseFloat($("cons-per-use").value) || 0;
-      const freqPerWeek = parseFloat($("cons-freq-week").value) || 0;
       const startDate = $("cons-start-date").value || todayISO();
       const alsoExpense = $("cons-also-expense").checked;
 
-      if (!name || price <= 0 || volume <= 0 || perUse <= 0 || freqPerWeek <= 0) {
-        showToast("Vui lòng nhập đầy đủ tên, giá, dung tích và tần suất dùng!");
-        return;
+      let perUse = 0;
+      let freqPerWeek = 0;
+      if (mode === "counter") {
+        if (!name || price <= 0 || volume <= 0) {
+          showToast("Vui lòng nhập đầy đủ tên món, giá mua và tổng số lượng!");
+          return;
+        }
+        freqPerWeek = -1;
+        perUse = encodeCounterRemaining(volume);
+      } else {
+        perUse = parseFloat($("cons-per-use").value) || 0;
+        freqPerWeek = parseFloat($("cons-freq-week").value) || 0;
+        if (!name || price <= 0 || volume <= 0 || perUse <= 0 || freqPerWeek <= 0) {
+          showToast("Vui lòng nhập đầy đủ tên, giá, dung tích và tần suất dùng!");
+          return;
+        }
       }
 
       const newItem = {
@@ -2759,14 +2936,65 @@
       saveState();
       $("consumable-form").reset();
       $("cons-start-date").value = todayISO();
+      updateConsModeUI();
       $("cons-preview").classList.add("hidden");
       playSound("saved");
       renderAll(false);
-      const st = calcConsumableStats(newItem);
-      showToast(`🧴 Đã thêm "${name}" — Dự kiến xài ${st.expectedDays} ngày (~${formatVND(st.monthlyCost)}/tháng)!`);
+      if (mode === "counter") {
+        showToast(`🔢 Đã thêm "${name}" (${volume} ${unit}) — Bấm −1 mỗi lần dùng nhé!`);
+      } else {
+        const st = calcConsumableStats(newItem);
+        showToast(`🧴 Đã thêm "${name}" — Dự kiến xài ${st.expectedDays} ngày (~${formatVND(st.monthlyCost)}/tháng)!`);
+      }
     });
 
     $("consumables-list").addEventListener("click", (e) => {
+      const decBtn = e.target.closest("[data-cons-dec]");
+      if (decBtn) {
+        const item = state.consumables.find((c) => c.id === decBtn.dataset.consDec);
+        if (!item) return;
+        const cur = getCounterRemaining(item);
+        const next = Math.max(0, cur - 1);
+        item.perUse = encodeCounterRemaining(next);
+        saveState();
+        playSound(next === 0 ? "warning" : "spend");
+        renderAll(false);
+        showToast(next === 0
+          ? `🚨 "${item.name}" đã hết sạch! Bấm "Đã hết / Mua lại" để app học chu kỳ thực tế.`
+          : `−1 ${item.unit} "${item.name}" → Còn ${next}/${item.volume} ${item.unit}`);
+        return;
+      }
+      const incBtn = e.target.closest("[data-cons-inc]");
+      if (incBtn) {
+        const item = state.consumables.find((c) => c.id === incBtn.dataset.consInc);
+        if (!item) return;
+        const cur = getCounterRemaining(item);
+        const next = Math.min(Math.round(item.volume), cur + 1);
+        item.perUse = encodeCounterRemaining(next);
+        saveState();
+        renderAll(false);
+        showToast(`↩️ Hoàn tác +1 → "${item.name}" còn ${next}/${item.volume} ${item.unit}`);
+        return;
+      }
+      const setBtn = e.target.closest("[data-cons-set]");
+      if (setBtn) {
+        const item = state.consumables.find((c) => c.id === setBtn.dataset.consSet);
+        if (!item) return;
+        const cur = getCounterRemaining(item);
+        const raw = window.prompt(`Nhập số ${item.unit} thực tế còn lại của "${item.name}" (tối đa ${item.volume}):`, String(cur));
+        if (raw === null) return;
+        const parsed = parseInt(raw, 10);
+        if (Number.isNaN(parsed) || parsed < 0) {
+          showToast("Số lượng không hợp lệ!");
+          return;
+        }
+        const next = Math.min(Math.round(item.volume), parsed);
+        item.perUse = encodeCounterRemaining(next);
+        saveState();
+        renderAll(false);
+        showToast(`✏️ Đã cập nhật "${item.name}" còn ${next}/${item.volume} ${item.unit}!`);
+        return;
+      }
       const restockBtn = e.target.closest("[data-restock-id]");
       if (restockBtn) {
         openRestockModal(restockBtn.dataset.restockId);
@@ -2798,6 +3026,9 @@
       item.historyDays.push(actualDays);
       item.price = newPrice;
       item.startDate = newStartDate;
+      if (isCounterConsumable(item)) {
+        item.perUse = encodeCounterRemaining(item.volume);
+      }
 
       if (logExp) {
         state.expenses.push({

@@ -1533,6 +1533,60 @@ input[type="date"] {
   color: #ffffff;
 }
 
+/* Consumables Manual Counter Mode */
+.cons-counter-tip {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  color: #bae6fd;
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+.cons-counter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+.cons-dec-btn {
+  flex: 1 1 auto;
+  padding: 8px 14px;
+  border-radius: 9px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cons-dec-btn:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.3);
+  color: #ffffff;
+}
+.cons-dec-btn:disabled,
+.cons-adj-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.cons-adj-btn {
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.cons-adj-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text);
+}
+
 /* Fixed Reserve Callout on Hero */
 .fixed-reserve-bar {
   margin-top: 8px;

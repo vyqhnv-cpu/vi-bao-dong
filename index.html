@@ -480,6 +480,8 @@
               </div>
 
               <div class="preset-chips-row" id="consumable-presets">
+                <button type="button" class="chip-btn" data-preset="pads_day">🩹 BVS Ban ngày (20 miếng)</button>
+                <button type="button" class="chip-btn" data-preset="pads_night">🌙 BVS Ban đêm (8 miếng)</button>
                 <button type="button" class="chip-btn" data-preset="shampoo">🧴 Dầu gội 180ml</button>
                 <button type="button" class="chip-btn" data-preset="bodywash">🧼 Sữa tắm 500ml</button>
                 <button type="button" class="chip-btn" data-preset="cleanser">🫧 Sữa rửa mặt 100ml</button>
@@ -488,6 +490,15 @@
               </div>
 
               <form id="consumable-form" class="expense-form" novalidate>
+                <div class="form-group">
+                  <label>Cách theo dõi</label>
+                  <div class="segmented-control" id="cons-mode-toggle">
+                    <input type="radio" name="cons-mode" id="cons-mode-auto" value="auto" checked />
+                    <label for="cons-mode-auto">📅 Tự ước tính theo tuần</label>
+                    <input type="radio" name="cons-mode" id="cons-mode-counter" value="counter" />
+                    <label for="cons-mode-counter">🔢 Đếm tồn thực tế (−1 miếng)</label>
+                  </div>
+                </div>
                 <div class="form-row-2">
                   <div class="form-group">
                     <label for="cons-name">Tên món đồ</label>
@@ -517,14 +528,18 @@
                       <option value="cuộn">cuộn / gói</option>
                     </select>
                   </div>
-                  <div class="form-group">
+                  <div class="form-group cons-auto-only">
                     <label for="cons-per-use">Lượng dùng / lần</label>
                     <input type="number" id="cons-per-use" min="0.1" step="any" placeholder="6" required />
                   </div>
-                  <div class="form-group">
+                  <div class="form-group cons-auto-only">
                     <label for="cons-freq-week">Số lần dùng / tuần</label>
                     <input type="number" id="cons-freq-week" min="0.5" max="35" step="0.5" placeholder="3" required />
                   </div>
+                </div>
+
+                <div id="cons-counter-tip" class="cons-counter-tip hidden">
+                  💡 <strong>Chế độ đếm thực tế:</strong> Không cần đoán trước số lần dùng! Thêm xong, mỗi lần xài bạn chỉ cần bấm nút <strong>−1</strong> ngay trên thẻ món đồ — app sẽ đếm số miếng còn lại, báo khi sắp hết và tự đo nhịp xài thật của bạn.
                 </div>
 
                 <div class="form-row-2">
