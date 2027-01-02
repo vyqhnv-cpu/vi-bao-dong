@@ -1247,6 +1247,18 @@ html[data-alert-level="dead"] .submit-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type="date"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 40px;
 }
 
 .filter-date-wrap input[type="date"] {
@@ -2362,7 +2374,44 @@ html[data-alert-level="dead"] .submit-btn {
   .filter-bar select, .filter-bar input, .filter-date-wrap {
     width: 100%;
     min-width: 0;
+    max-width: 100%;
     flex: 1 1 100%;
+  }
+  .filter-date-wrap input[type="date"] {
+    min-width: 0;
+    width: 100%;
+  }
+  .expense-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px;
+  }
+  .expense-left {
+    width: 100%;
+    align-items: flex-start;
+  }
+  .expense-title {
+    white-space: normal;
+    word-break: break-word;
+  }
+  .expense-right {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    gap: 6px;
+  }
+  .expense-amount-wrap {
+    text-align: left;
+    margin-right: auto;
+  }
+  .form-actions {
+    flex-direction: column;
+  }
+  .form-actions button {
+    width: 100%;
+    justify-content: center;
   }
   .rollover-badge-bar {
     flex-wrap: wrap;
